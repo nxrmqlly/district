@@ -18,7 +18,7 @@ ALTER TABLE comments
     ALTER COLUMN body DROP NOT NULL;
 
 ALTER TABLE comments
-    ADD CONSTRAINT posts_content_integrity CHECK (
+    ADD CONSTRAINT comments_content_integrity CHECK (
         (body IS NOT NULL)
         OR
         (deleted_at IS NOT NULL AND body IS NULL)

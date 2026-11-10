@@ -163,6 +163,7 @@ func (ro *Router) handleRegister(w http.ResponseWriter, r *http.Request) {
 
 	user, err := ro.auth.RegisterUser(r.Context(), email, username, password)
 	if err != nil {
+		log.Printf("err! %s", err)
 		switch {
 		case errors.Is(err, auth.ErrEmailInUse):
 			ro.RenderPage(w, r, "register", "register", RegisterPageData{

@@ -115,7 +115,7 @@ func (s *Service) GetSession(ctx context.Context, tokenB64 string) (*AuthSession
 	return &AuthSession{
 		ID:        se.ID,
 		UserID:    se.UserID,
-		Username:  se.SessionUsername,
+		Username:  *se.SessionUsername,
 		CreatedAt: se.CreatedAt,
 		ExpiresAt: se.ExpiresAt,
 		LastUsed:  se.LastUsed,
@@ -129,9 +129,9 @@ func (s *Service) RegisterUser(ctx context.Context, email, username, passwd stri
 	}
 
 	user, err := s.queries.NewUser(ctx, store.NewUserParams{
-		Username:   username,
-		Email:      email,
-		PasswdHash: passwdHash,
+		Username:   &username,
+		Email:      &email,
+		PasswdHash: &passwdHash,
 	})
 
 	if err != nil {
@@ -149,8 +149,8 @@ func (s *Service) RegisterUser(ctx context.Context, email, username, passwd stri
 
 	return &AuthUser{
 		ID:       user.ID,
-		Username: user.Username,
-		Email:    user.Email,
+		Username: *user.Username,
+		Email:    *user.Email,
 	}, nil
 }
 
@@ -163,7 +163,7 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*Au
 		return nil, err
 	}
 
-	ok, err := VerifyPassword(password, user.PasswdHash)
+	ok, err := VerifyPassword(password, *user.PasswdHash)
 	if err != nil {
 		return nil, err
 	}
@@ -175,8 +175,8 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*Au
 
 	return &AuthUser{
 		ID:       user.ID,
-		Username: user.Username,
-		Email:    user.Email,
+		Username: *user.Username,
+		Email:    *user.Email,
 	}, nil
 }
 

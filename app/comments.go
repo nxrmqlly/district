@@ -120,7 +120,7 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 			PostID:         c.PostID,
 			ParentID:       c.ParentID,
 			Body:           *c.Body,
-			AuthorUsername: c.AuthorUsername,
+			AuthorUsername: *c.AuthorUsername,
 			AuthorID:       c.AuthorID,
 			CreatedAt:      c.CreatedAt,
 			DeletedAt:      c.DeletedAt,

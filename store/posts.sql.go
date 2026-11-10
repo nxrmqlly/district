@@ -27,7 +27,7 @@ type GetPostRow struct {
 	Body           *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
-	AuthorUsername string
+	AuthorUsername *string
 }
 
 func (q *Queries) GetPost(ctx context.Context, id int64) (GetPostRow, error) {
@@ -62,7 +62,7 @@ type GetPostsByUsernameRow struct {
 	Body           *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
-	AuthorUsername string
+	AuthorUsername *string
 }
 
 func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]GetPostsByUsernameRow, error) {

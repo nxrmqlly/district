@@ -1,8 +1,8 @@
 -- +goose Up
 CREATE TABLE IF NOT EXISTS comments (
     id         BIGSERIAL   PRIMARY KEY,
-    post_id    BIGINT      NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-    parent_id  BIGINT      REFERENCES comments(id) ON DELETE SET NULL,
+    post_id    BIGINT      NOT NULL REFERENCES posts(id) ON DELETE RESTRICT,
+    parent_id  BIGINT      REFERENCES comments(id) ON DELETE RESTRICT,
     author_id  UUID        NOT NULL REFERENCES users(id),
     body       TEXT        NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

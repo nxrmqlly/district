@@ -41,10 +41,11 @@ type Session struct {
 }
 
 type User struct {
-	ID         uuid.UUID
-	Username   string
-	Email      string
-	PasswdHash string
-	CreatedAt  time.Time
-	DeletedAt  *time.Time
+	ID            uuid.UUID
+	Username      *string
+	Email         *string
+	PasswdHash    *string
+	CreatedAt     time.Time
+	DeletedAt     *time.Time
+	DeactivatedAt *time.Time
 }

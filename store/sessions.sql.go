@@ -29,7 +29,7 @@ type GetSessionByTokenHashRow struct {
 	ExpiresAt       time.Time
 	LastUsed        *time.Time
 	RevokedAt       *time.Time
-	SessionUsername string
+	SessionUsername *string
 }
 
 func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (GetSessionByTokenHashRow, error) {

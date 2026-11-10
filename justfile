@@ -5,6 +5,9 @@ default: dev
 dev:
     air
 
+gen:
+    sqlc generate
+
 PG_CONNSTR := env("POSTGRES_CONNSTR")
 
 migrate:

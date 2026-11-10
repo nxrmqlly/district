@@ -92,7 +92,7 @@ type GetCommentsByPostRow struct {
 	Body           *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
-	AuthorUsername string
+	AuthorUsername *string
 }
 
 func (q *Queries) GetCommentsByPost(ctx context.Context, postID int64) ([]GetCommentsByPostRow, error) {
