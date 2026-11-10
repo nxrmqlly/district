@@ -12,8 +12,49 @@ import (
 	"github.com/google/uuid"
 )
 
+const editPost = `-- name: EditPost :one
+UPDATE posts
+    SET title = $3,
+        body = $4,
+        embed_url = $5
+WHERE id = $1 
+    AND author_id = $2
+    AND deleted_at IS NULL
+RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at
+`
+
+type EditPostParams struct {
+	ID       int64
+	AuthorID uuid.UUID
+	Title    *string
+	Body     *string
+	EmbedUrl *string
+}
+
+func (q *Queries) EditPost(ctx context.Context, arg EditPostParams) (Post, error) {
+	row := q.db.QueryRow(ctx, editPost,
+		arg.ID,
+		arg.AuthorID,
+		arg.Title,
+		arg.Body,
+		arg.EmbedUrl,
+	)
+	var i Post
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.Title,
+		&i.EmbedUrl,
+		&i.Body,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
 const getPost = `-- name: GetPost :one
-SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, u.username as author_username
+SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, u.username as author_username
 FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE p.id = $1
@@ -27,6 +68,7 @@ type GetPostRow struct {
 	Body           *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
+	EditedAt       *time.Time
 	AuthorUsername *string
 }
 
@@ -41,13 +83,14 @@ func (q *Queries) GetPost(ctx context.Context, id int64) (GetPostRow, error) {
 		&i.Body,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.EditedAt,
 		&i.AuthorUsername,
 	)
 	return i, err
 }
 
 const getPostsByUsername = `-- name: GetPostsByUsername :many
-SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, u.username as author_username
+SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, u.username as author_username
 FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE lower(u.username) = lower($1::text)
@@ -62,6 +105,7 @@ type GetPostsByUsernameRow struct {
 	Body           *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
+	EditedAt       *time.Time
 	AuthorUsername *string
 }
 
@@ -82,6 +126,7 @@ func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]Ge
 			&i.Body,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.EditedAt,
 			&i.AuthorUsername,
 		); err != nil {
 			return nil, err
@@ -98,7 +143,7 @@ const newPost = `-- name: NewPost :one
 INSERT INTO posts
 (author_id, title, embed_url, body)
 VALUES ($1, $2, $3, $4)
-RETURNING id, author_id, title, embed_url, body, created_at, deleted_at
+RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at
 `
 
 type NewPostParams struct {
@@ -124,6 +169,7 @@ func (q *Queries) NewPost(ctx context.Context, arg NewPostParams) (Post, error) 
 		&i.Body,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.EditedAt,
 	)
 	return i, err
 }

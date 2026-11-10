@@ -17,7 +17,7 @@
                 <span> | {{ timeago .Data.CreatedAt }} </span>
                 <span>
                     {{ if and .Session (eq .Data.AuthorID .Session.UserID) }} |
-                    edit {{ end }}
+                    <a href="/p/{{ .Data.ID }}/edit">edit</a> {{ end }}
                 </span>
             </div>
         </header>

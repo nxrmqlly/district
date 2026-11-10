@@ -1,7 +1,7 @@
 {{ define "submit" }}
 
 <main class="submit-main">
-    <form method="post" class="submit-post">
+    <form method="post" class="submit-post" action="/submit">
         <h2 class="make-post-title">new post</h2>
         {{ if .Data.Error }}
         <p class="form-error">{{ .Data.Error }}</p>

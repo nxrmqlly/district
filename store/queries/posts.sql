@@ -16,3 +16,13 @@ FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE lower(u.username) = lower(sqlc.arg(username)::text)
 ORDER BY p.created_at DESC;
+
+-- name: EditPost :one
+UPDATE posts
+    SET title = $3,
+        body = $4,
+        embed_url = $5
+WHERE id = $1 
+    AND author_id = $2
+    AND deleted_at IS NULL
+RETURNING *;

@@ -1,7 +1,7 @@
 {{ define "register" }}
 
 <main class="auth-page">
-    <form method="post" class="auth-form">
+    <form method="post" class="auth-form" action="/register">
         <h2>register</h2>
         {{ if .Data.Error }}
         <p class="form-error">{{ .Data.Error }}</p>

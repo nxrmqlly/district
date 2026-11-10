@@ -1,12 +1,14 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/nxrmqlly/district/app/httpx"
 	"github.com/nxrmqlly/district/store"
 )
@@ -95,4 +97,105 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 		GetPostRow: post,
 		Comments:   ct,
 	})
+}
+
+type PostEditPageData struct {
+	store.GetPostRow
+	Error string
+}
+
+func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFromContext(r.Context())
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	row, err := ro.queries.GetPost(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("%s", err.Error())
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	log.Printf("%q :: %q", sess.UserID, row.AuthorID)
+	if sess.UserID != row.AuthorID {
+		httpx.ErrorJSON(w, http.StatusForbidden, "only the author can edit this post.")
+		return
+	}
+
+	ro.RenderPage(w, r, "edit", "edit post", PostEditPageData{
+		row,
+		"",
+	})
+}
+
+func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
+	sess, ok := SessionFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		return
+	}
+
+	title := strings.TrimSpace(r.FormValue("title"))
+	body := strings.TrimSpace(r.FormValue("body"))
+
+	if title == "" || body == "" {
+		row, err := ro.queries.GetPost(r.Context(), id)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		// not matching user id to author
+		if row.AuthorID != sess.UserID {
+			http.NotFound(w, r)
+			return
+		}
+		ro.RenderPage(w, r, "edit", "edit post", PostEditPageData{
+			GetPostRow: row,
+			Error:      "title and body are required",
+		})
+		return
+	}
+
+	post, err := ro.queries.EditPost(r.Context(), store.EditPostParams{
+		ID:       id,
+		AuthorID: sess.UserID,
+		Title:    new(title),
+		Body:     new(body),
+		EmbedUrl: new(""),
+	})
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("edit post: %v", err)
+		http.Error(w, "could not edit post", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", post.ID), http.StatusSeeOther)
+}
+
+func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
+
 }
