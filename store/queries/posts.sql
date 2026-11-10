@@ -22,7 +22,34 @@ UPDATE posts
     SET title = $3,
         body = $4,
         embed_url = $5
-WHERE id = $1 
+WHERE id = $1
     AND author_id = $2
     AND deleted_at IS NULL
 RETURNING *;
+
+-- name: SoftDeletePost :execrows
+UPDATE posts
+SET deleted_at = NOW(),
+    title = NULL,
+    body = NULL,
+    embed_url = NULL
+WHERE id = $1
+  AND author_id = $2
+  AND deleted_at IS NULL;
+
+-- name: HardDeletePost :execrows
+DELETE FROM posts
+WHERE id = $1
+    AND author_id = $2
+    AND deleted_at IS NULL;
+
+-- name: HasPostComments :one
+SELECT EXISTS (
+    SELECT 1 FROM comments WHERE post_id = $1
+);
+
+-- name: LockPost :one
+SELECT id, author_id, deleted_at
+FROM posts
+WHERE id = $1
+FOR UPDATE;

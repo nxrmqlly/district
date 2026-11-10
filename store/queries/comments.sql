@@ -18,11 +18,29 @@ OR EXISTS (
 )
 RETURNING *;
 
--- name: DeleteComment :execrows
+-- name: SoftDeleteComment :execrows
 UPDATE comments
 SET deleted_at = NOW(),
-    body = '[deleted]'
+    body = NULL
+WHERE id = $1
+  AND author_id = $2
+  AND deleted_at IS NULL;
+
+-- name: HardDeleteComment :execrows
+DELETE FROM comments
 WHERE id = $1
     AND author_id = $2
-    AND deleted_at IS NULL
-RETURNING *;
+    AND deleted_at IS NULL;
+
+-- name: HasCommentReplies :one
+SELECT EXISTS (
+    SELECT 1 FROM comments WHERE parent_id = $1
+);
+
+-- name: LockCommentForReply :one
+SELECT id
+FROM comments
+WHERE id = $1
+  AND post_id = $2
+  AND deleted_at IS NULL
+FOR UPDATE;

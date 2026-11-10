@@ -17,7 +17,7 @@ UPDATE posts
     SET title = $3,
         body = $4,
         embed_url = $5
-WHERE id = $1 
+WHERE id = $1
     AND author_id = $2
     AND deleted_at IS NULL
 RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at
@@ -139,6 +139,59 @@ func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]Ge
 	return items, nil
 }
 
+const hardDeletePost = `-- name: HardDeletePost :execrows
+DELETE FROM posts
+WHERE id = $1
+    AND author_id = $2
+    AND deleted_at IS NULL
+`
+
+type HardDeletePostParams struct {
+	ID       int64
+	AuthorID uuid.UUID
+}
+
+func (q *Queries) HardDeletePost(ctx context.Context, arg HardDeletePostParams) (int64, error) {
+	result, err := q.db.Exec(ctx, hardDeletePost, arg.ID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const hasPostComments = `-- name: HasPostComments :one
+SELECT EXISTS (
+    SELECT 1 FROM comments WHERE post_id = $1
+)
+`
+
+func (q *Queries) HasPostComments(ctx context.Context, postID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPostComments, postID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const lockPost = `-- name: LockPost :one
+SELECT id, author_id, deleted_at
+FROM posts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockPostRow struct {
+	ID        int64
+	AuthorID  uuid.UUID
+	DeletedAt *time.Time
+}
+
+func (q *Queries) LockPost(ctx context.Context, id int64) (LockPostRow, error) {
+	row := q.db.QueryRow(ctx, lockPost, id)
+	var i LockPostRow
+	err := row.Scan(&i.ID, &i.AuthorID, &i.DeletedAt)
+	return i, err
+}
+
 const newPost = `-- name: NewPost :one
 INSERT INTO posts
 (author_id, title, embed_url, body)
@@ -172,4 +225,28 @@ func (q *Queries) NewPost(ctx context.Context, arg NewPostParams) (Post, error) 
 		&i.EditedAt,
 	)
 	return i, err
+}
+
+const softDeletePost = `-- name: SoftDeletePost :execrows
+UPDATE posts
+SET deleted_at = NOW(),
+    title = NULL,
+    body = NULL,
+    embed_url = NULL
+WHERE id = $1
+  AND author_id = $2
+  AND deleted_at IS NULL
+`
+
+type SoftDeletePostParams struct {
+	ID       int64
+	AuthorID uuid.UUID
+}
+
+func (q *Queries) SoftDeletePost(ctx context.Context, arg SoftDeletePostParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeletePost, arg.ID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

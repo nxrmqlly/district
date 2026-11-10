@@ -1,7 +1,7 @@
 {{ define "login" }}
 
 <main class="auth-page">
-    <form method="post" class="auth-form" action="/login"">
+    <form method="post" class="auth-form" action="/login">
         <h2>log in</h2>
         {{ if .Data.Error }}
         <p class="form-error">{{ .Data.Error }}</p>

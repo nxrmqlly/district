@@ -53,29 +53,6 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 	return i, err
 }
 
-const deleteComment = `-- name: DeleteComment :execrows
-UPDATE comments
-SET deleted_at = NOW(),
-    body = '[deleted]'
-WHERE id = $1
-    AND author_id = $2
-    AND deleted_at IS NULL
-RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at
-`
-
-type DeleteCommentParams struct {
-	ID       int64
-	AuthorID uuid.UUID
-}
-
-func (q *Queries) DeleteComment(ctx context.Context, arg DeleteCommentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteComment, arg.ID, arg.AuthorID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getCommentsByPost = `-- name: GetCommentsByPost :many
 SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, u.username AS author_username
 FROM comments c
@@ -122,4 +99,80 @@ func (q *Queries) GetCommentsByPost(ctx context.Context, postID int64) ([]GetCom
 		return nil, err
 	}
 	return items, nil
+}
+
+const hardDeleteComment = `-- name: HardDeleteComment :execrows
+DELETE FROM comments
+WHERE id = $1
+    AND author_id = $2
+    AND deleted_at IS NULL
+`
+
+type HardDeleteCommentParams struct {
+	ID       int64
+	AuthorID uuid.UUID
+}
+
+func (q *Queries) HardDeleteComment(ctx context.Context, arg HardDeleteCommentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, hardDeleteComment, arg.ID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const hasCommentReplies = `-- name: HasCommentReplies :one
+SELECT EXISTS (
+    SELECT 1 FROM comments WHERE parent_id = $1
+)
+`
+
+func (q *Queries) HasCommentReplies(ctx context.Context, parentID *int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasCommentReplies, parentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const lockCommentForReply = `-- name: LockCommentForReply :one
+SELECT id
+FROM comments
+WHERE id = $1
+  AND post_id = $2
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockCommentForReplyParams struct {
+	ID     int64
+	PostID int64
+}
+
+func (q *Queries) LockCommentForReply(ctx context.Context, arg LockCommentForReplyParams) (int64, error) {
+	row := q.db.QueryRow(ctx, lockCommentForReply, arg.ID, arg.PostID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const softDeleteComment = `-- name: SoftDeleteComment :execrows
+UPDATE comments
+SET deleted_at = NOW(),
+    body = NULL
+WHERE id = $1
+  AND author_id = $2
+  AND deleted_at IS NULL
+`
+
+type SoftDeleteCommentParams struct {
+	ID       int64
+	AuthorID uuid.UUID
+}
+
+func (q *Queries) SoftDeleteComment(ctx context.Context, arg SoftDeleteCommentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteComment, arg.ID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

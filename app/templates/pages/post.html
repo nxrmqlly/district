@@ -3,25 +3,36 @@
     <article class="post">
         <header class="post-header">
             <div class="post-title">
-                <h2>{{ .Data.Title }} <span>[#{{ .Data.ID }}]</span></h2>
+                <h2>{{ if not .Data.DeletedAt }} {{- .Data.Title -}} {{ else }} [deleted] {{end}} <span>[#{{ .Data.ID }}]</span></h2>
             </div>
             <div class="post-meta">
                 <span>
+                    {{ if not .Data.DeletedAt }}
                     <a
                         class="post-meta-link"
                         href="/u/{{ .Data.AuthorUsername }}"
                     >
-                        {{- .Data.AuthorUsername -}}
+                            {{- .Data.AuthorUsername -}}
                     </a>
+                    {{ else }}
+                        [deleted]
+                    {{ end }}
                 </span>
                 <span> | {{ timeago .Data.CreatedAt }} </span>
                 <span>
-                    {{ if and .Session (eq .Data.AuthorID .Session.UserID) }} |
-                    <a href="/p/{{ .Data.ID }}/edit">edit</a> {{ end }}
+                    {{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }} |
+                    <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
+                    <form
+                        class="inline-form meta-form"
+                        action="/p/{{ .Data.ID }}/delete"
+                        method="post">
+                        <button type="submit">delete</button>
+                    </form>
+                    {{ end }}
                 </span>
             </div>
         </header>
-        <div class="post-body">{{ .Data.Body }}</div>
+        <div class="post-body">{{ if .Data.Body }} {{- .Data.Body -}} {{ else }} [deleted] {{end}}</div>
     </article>
 
     {{ if .Session }}
@@ -31,8 +42,9 @@
         action="/p/{{ .Data.ID }}/comment"
         method="post"
         hx-post="/p/{{ .Data.ID }}/comment"
+        hx-on::after-request="if(event.detail.successful) this.reset()"
         hx-target="#comments-inner-{{ .Data.ID }}"
-        hx-swap="beforeend"
+        hx-swap="afterbegin"
     >
         <input type="hidden" name="parent_id" value="" />
         <textarea
@@ -137,7 +149,7 @@
             font-size: 0.75rem;
             color: var(--text-muted);
 
-            & button {
+            & > button {
                 padding: 0;
                 border: 0;
                 background-color: transparent;
@@ -160,10 +172,6 @@
 
         & .comment-reply-form {
             width: 70%;
-        }
-
-        .inline-form {
-            display: inline;
         }
     }
 </style>

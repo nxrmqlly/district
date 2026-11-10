@@ -19,6 +19,7 @@ import (
 
 // returns a HTML fragment.
 func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFromContext(r.Context())
 	postID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
@@ -26,7 +27,6 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, _ := SessionFromContext(r.Context())
 	if err := r.ParseForm(); err != nil {
 		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
 		return
@@ -55,7 +55,43 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c, err := ro.queries.CreateComment(r.Context(), store.CreateCommentParams{
+	tx, err := ro.pool.Begin(r.Context())
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	qtx := ro.queries.WithTx(tx)
+
+	_, err = qtx.LockPost(r.Context(), postID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("lock post: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	// if it is a reply
+	if parentID != nil {
+		_, err := qtx.LockCommentForReply(r.Context(), store.LockCommentForReplyParams{
+			ID:     *parentID,
+			PostID: postID,
+		})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				httpx.ErrorJSON(w, http.StatusBadRequest, "invalid parent comment")
+				return
+			}
+			log.Printf("lock parent comment: %v", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	c, err := qtx.CreateComment(r.Context(), store.CreateCommentParams{
 		PostID:   postID,
 		ParentID: parentID,
 		AuthorID: sess.UserID,
@@ -71,6 +107,12 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 		}
 
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "could not create comment")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		log.Printf("commit comment: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 

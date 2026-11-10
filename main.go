@@ -33,7 +33,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	router, err := app.NewRouter(store.New(pool))
+	router, err := app.NewRouter(pool)
 	if err != nil {
 		log.Fatal(err)
 	}

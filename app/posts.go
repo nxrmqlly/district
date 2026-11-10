@@ -93,7 +93,12 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 	log.Printf("comments: %+v", comments)
 	log.Printf("tree: %+v", ct)
 
-	ro.RenderPage(w, r, "post", *post.Title, PostPageData{
+	title := "[deleted]"
+	if post.Title != nil {
+		title = *post.Title
+	}
+
+	ro.RenderPage(w, r, "post", title, PostPageData{
 		GetPostRow: post,
 		Comments:   ct,
 	})
@@ -137,11 +142,7 @@ func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
-	sess, ok := SessionFromContext(r.Context())
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
+	sess, _ := SessionFromContext(r.Context())
 
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -197,5 +198,68 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFromContext(r.Context())
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
 
+	tx, err := ro.pool.Begin(r.Context())
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	qtx := ro.queries.WithTx(tx)
+
+	row, err := qtx.LockPost(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	// not matching user id to author
+	if row.AuthorID != sess.UserID {
+		http.NotFound(w, r)
+		return
+	}
+
+	has, err := qtx.HasPostComments(r.Context(), id)
+	if err != nil {
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if has {
+		_, err = qtx.SoftDeletePost(r.Context(), store.SoftDeletePostParams{
+			ID:       id,
+			AuthorID: sess.UserID,
+		})
+	} else {
+		_, err = qtx.HardDeletePost(r.Context(), store.HardDeletePostParams{
+			ID:       id,
+			AuthorID: sess.UserID,
+		})
+	}
+
+	if err != nil {
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if has {
+		http.Redirect(w, r, fmt.Sprintf("/p/%d", id), http.StatusSeeOther)
+	} else {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	}
 }

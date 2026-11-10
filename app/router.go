@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nxrmqlly/district/auth"
 	"github.com/nxrmqlly/district/store"
 )
@@ -14,21 +15,23 @@ import (
 type Router struct {
 	mux       *http.ServeMux
 	queries   *store.Queries
+	pool      *pgxpool.Pool
 	templates *template.Template
 	auth      *auth.Service
 
 	GlobalMws []Middleware
 }
 
-func NewRouter(queries *store.Queries) (*Router, error) {
+func NewRouter(pool *pgxpool.Pool) (*Router, error) {
 	tmpl, err := parseTemplates()
 	if err != nil {
 		return nil, err
 	}
-
+	queries := store.New(pool)
 	ro := Router{
 		mux:       http.NewServeMux(),
 		queries:   queries,
+		pool:      pool,
 		templates: tmpl,
 		auth:      auth.New(queries),
 	}
@@ -63,8 +66,8 @@ func (ro *Router) routes() error {
 	ro.Handle("POST /submit", ro.handleSubmitCreate, ro.RequireAuth)
 	ro.Handle("GET  /p/{id}", ro.handlePostGet)
 	ro.Handle("GET  /p/{id}/edit", ro.handlePostEditView, ro.RequireAuthRedirect)
-	ro.Handle("POST /p/{id}/edit", ro.handlePostEdit, ro.RequireAuthRedirect)
-	ro.Handle("POST /p/{id}/delete", ro.handlePostDelete, ro.RequireAuthRedirect)
+	ro.Handle("POST /p/{id}/edit", ro.handlePostEdit, ro.RequireAuth)
+	ro.Handle("POST /p/{id}/delete", ro.handlePostDelete, ro.RequireAuth)
 	ro.Handle("POST /p/{id}/comment", ro.handleCommentCreate, ro.RequireAuth)
 	ro.Handle("POST /comments/{id}/delete", ro.handleCommentDelete, ro.RequireAuth)
 	ro.Handle("GET  /login", ro.handleLoginView)

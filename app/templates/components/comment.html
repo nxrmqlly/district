@@ -1,12 +1,14 @@
 {{ define "comment" }}
 <article class="comment" id="comment-{{ .ID }}">
     <div class="comment-body">
-        {{ if .DeletedAt }}
-        <span class="deleted">[deleted]</span>
-        {{ else }} {{ .Body }} {{ end }}
+        {{ if not .DeletedAt }}
+            {{- .Body -}}
+        {{ else }}
+            [deleted]
+        {{ end }}
     </div>
-    <div class="comment-meta" x-data="{ replyOpen: false }">
-        <span> {{ .AuthorUsername }} </span>
+    <div class="comment-meta meta-form" x-data="{ replyOpen: false }">
+        <span>{{ if not .DeletedAt }} {{ .AuthorUsername }} {{ else }} [deleted] {{ end }}</span>
         <span> | {{ timeago .CreatedAt }} </span>
         {{ if .Session }} |
         <button
@@ -20,7 +22,7 @@
         <!-- -->
         {{ if and (.Session) (eq .Session.UserID .AuthorID)}} |
         <form
-            class="inline-form"
+            class="inline-form meta-form"
             action="/comments/{{ .ID }}/delete"
             method="post"
         >
@@ -34,7 +36,8 @@
             method="post"
             hx-post="/p/{{ .PostID }}/comment"
             hx-target="#comment-children-{{ .ID }}"
-            hx-swap="beforeend"
+            hx-swap="afterbegin"
+            hx-on::after-request="if(event.detail.successful) this.reset()"
             x-show="replyOpen"
         >
             <input type="hidden" name="parent_id" value="{{ .ID }}" />
