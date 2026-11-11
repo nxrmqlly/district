@@ -10,7 +10,7 @@
     <div class="comment-meta meta-form" x-data="{ replyOpen: false }">
         <span>{{ if not .DeletedAt }} {{ .AuthorUsername }} {{ else }} [deleted] {{ end }}</span>
         <span> | {{ timeago .CreatedAt }} </span>
-        {{ if .Session }} |
+        {{ if and (not .DeletedAt) (.Session) }} |
         <button
             class="comment-reply-toggle"
             @click="replyOpen = !replyOpen"
@@ -20,7 +20,7 @@
         </button>
         {{ end }}
         <!-- -->
-        {{ if and (.Session) (eq .Session.UserID .AuthorID)}} |
+        {{ if and (not .DeletedAt) (and (.Session) (eq .Session.UserID .AuthorID))}} |
         <form
             class="inline-form meta-form"
             action="/comments/{{ .ID }}/delete"

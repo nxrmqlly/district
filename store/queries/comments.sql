@@ -44,3 +44,14 @@ WHERE id = $1
   AND post_id = $2
   AND deleted_at IS NULL
 FOR UPDATE;
+
+-- name: GetCommentPostID :one
+SELECT post_id FROM comments WHERE id = $1;
+
+-- name: LockCommentForDelete :one
+SELECT id, author_id
+FROM comments
+WHERE id = $1
+  AND post_id = $2
+  AND deleted_at IS NULL
+FOR UPDATE;

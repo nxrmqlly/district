@@ -53,6 +53,17 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 	return i, err
 }
 
+const getCommentPostID = `-- name: GetCommentPostID :one
+SELECT post_id FROM comments WHERE id = $1
+`
+
+func (q *Queries) GetCommentPostID(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, getCommentPostID, id)
+	var post_id int64
+	err := row.Scan(&post_id)
+	return post_id, err
+}
+
 const getCommentsByPost = `-- name: GetCommentsByPost :many
 SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, u.username AS author_username
 FROM comments c
@@ -132,6 +143,32 @@ func (q *Queries) HasCommentReplies(ctx context.Context, parentID *int64) (bool,
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const lockCommentForDelete = `-- name: LockCommentForDelete :one
+SELECT id, author_id
+FROM comments
+WHERE id = $1
+  AND post_id = $2
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockCommentForDeleteParams struct {
+	ID     int64
+	PostID int64
+}
+
+type LockCommentForDeleteRow struct {
+	ID       int64
+	AuthorID uuid.UUID
+}
+
+func (q *Queries) LockCommentForDelete(ctx context.Context, arg LockCommentForDeleteParams) (LockCommentForDeleteRow, error) {
+	row := q.db.QueryRow(ctx, lockCommentForDelete, arg.ID, arg.PostID)
+	var i LockCommentForDeleteRow
+	err := row.Scan(&i.ID, &i.AuthorID)
+	return i, err
 }
 
 const lockCommentForReply = `-- name: LockCommentForReply :one

@@ -157,12 +157,20 @@ type CommentTree struct {
 func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSession) []*CommentTree {
 	byID := make(map[int64]*CommentTree, len(comments))
 	for _, c := range comments {
+		body := "[deleted]"
+		if c.Body != nil {
+			body = *c.Body
+		}
+		athr := "[deleted]"
+		if c.AuthorUsername != nil {
+			athr = *c.AuthorUsername
+		}
 		byID[c.ID] = &CommentTree{
 			ID:             c.ID,
 			PostID:         c.PostID,
 			ParentID:       c.ParentID,
-			Body:           *c.Body,
-			AuthorUsername: *c.AuthorUsername,
+			Body:           body,
+			AuthorUsername: athr,
 			AuthorID:       c.AuthorID,
 			CreatedAt:      c.CreatedAt,
 			DeletedAt:      c.DeletedAt,
@@ -196,5 +204,92 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 }
 
 func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
-	SessionFromContext(r.Context())
+	sess, _ := SessionFromContext(r.Context())
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	postID, err := ro.queries.GetCommentPostID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("get comment post id %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	tx, err := ro.pool.Begin(r.Context())
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	qtx := ro.queries.WithTx(tx)
+	_, err = qtx.LockPost(r.Context(), postID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("lp: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	row, err := qtx.LockCommentForDelete(r.Context(), store.LockCommentForDeleteParams{
+		ID:     id,
+		PostID: postID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("lc4d: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	if row.AuthorID != sess.UserID {
+		httpx.ErrorJSON(w, http.StatusForbidden, "forbidden")
+		// http.NotFound(w, r)
+		return
+	}
+
+	has, err := qtx.HasCommentReplies(r.Context(), &id)
+	if err != nil {
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if has {
+		_, err = qtx.SoftDeleteComment(r.Context(), store.SoftDeleteCommentParams{
+			ID:       id,
+			AuthorID: sess.UserID,
+		})
+	} else {
+		_, err = qtx.HardDeleteComment(r.Context(), store.HardDeleteCommentParams{
+			ID:       id,
+			AuthorID: sess.UserID,
+		})
+	}
+
+	if err != nil {
+		log.Printf("delete comment: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		log.Printf("commit delete comment tx: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", postID), http.StatusSeeOther)
 }

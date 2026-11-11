@@ -90,9 +90,6 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 
 	ct := buildCommentTree(comments, sess)
 
-	log.Printf("comments: %+v", comments)
-	log.Printf("tree: %+v", ct)
-
 	title := "[deleted]"
 	if post.Title != nil {
 		title = *post.Title
