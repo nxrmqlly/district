@@ -18,6 +18,7 @@ type Comment struct {
 	Body      *string
 	CreatedAt time.Time
 	DeletedAt *time.Time
+	EditedAt  *time.Time
 }
 
 type Post struct {

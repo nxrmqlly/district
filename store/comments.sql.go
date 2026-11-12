@@ -23,7 +23,7 @@ OR EXISTS (
     WHERE id = $2::BIGINT --  check if the parent comment exists on the post
         AND post_id = $1
 )
-RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at
+RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at
 `
 
 type CreateCommentParams struct {
@@ -49,6 +49,76 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 		&i.Body,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
+const editComment = `-- name: EditComment :one
+UPDATE comments
+    SET body = $3,
+        edited_at = NOW()
+WHERE id = $1
+    AND author_id = $2
+    AND deleted_at IS NULL
+RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at
+`
+
+type EditCommentParams struct {
+	ID       int64
+	AuthorID uuid.UUID
+	Body     *string
+}
+
+func (q *Queries) EditComment(ctx context.Context, arg EditCommentParams) (Comment, error) {
+	row := q.db.QueryRow(ctx, editComment, arg.ID, arg.AuthorID, arg.Body)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.ParentID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
+const getCommentForEdit = `-- name: GetCommentForEdit :one
+SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, u.username as author_username
+FROM comments c
+LEFT JOIN users u ON u.id = c.author_id
+WHERE c.id = $1
+    AND c.deleted_at IS NULL
+`
+
+type GetCommentForEditRow struct {
+	ID             int64
+	PostID         int64
+	ParentID       *int64
+	AuthorID       uuid.UUID
+	Body           *string
+	CreatedAt      time.Time
+	DeletedAt      *time.Time
+	EditedAt       *time.Time
+	AuthorUsername *string
+}
+
+func (q *Queries) GetCommentForEdit(ctx context.Context, id int64) (GetCommentForEditRow, error) {
+	row := q.db.QueryRow(ctx, getCommentForEdit, id)
+	var i GetCommentForEditRow
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.ParentID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.EditedAt,
+		&i.AuthorUsername,
 	)
 	return i, err
 }
@@ -65,7 +135,7 @@ func (q *Queries) GetCommentPostID(ctx context.Context, id int64) (int64, error)
 }
 
 const getCommentsByPost = `-- name: GetCommentsByPost :many
-SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, u.username AS author_username
+SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, u.username AS author_username
 FROM comments c
 JOIN users u ON u.id = c.author_id
 WHERE c.post_id = $1
@@ -80,6 +150,7 @@ type GetCommentsByPostRow struct {
 	Body           *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
+	EditedAt       *time.Time
 	AuthorUsername *string
 }
 
@@ -100,6 +171,7 @@ func (q *Queries) GetCommentsByPost(ctx context.Context, postID int64) ([]GetCom
 			&i.Body,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.EditedAt,
 			&i.AuthorUsername,
 		); err != nil {
 			return nil, err

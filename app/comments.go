@@ -148,6 +148,7 @@ type CommentTree struct {
 	AuthorID       uuid.UUID
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
+	EditedAt       *time.Time
 
 	Session *auth.AuthSession // convinience for ui
 
@@ -174,6 +175,7 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 			AuthorID:       c.AuthorID,
 			CreatedAt:      c.CreatedAt,
 			DeletedAt:      c.DeletedAt,
+			EditedAt:       c.EditedAt,
 
 			Session: sess,
 		}
@@ -201,6 +203,101 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 	}
 
 	return roots
+}
+
+type CommentEditPageData struct {
+	store.GetCommentForEditRow
+	Error string
+}
+
+func (ro *Router) handleCommentEditView(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFromContext(r.Context())
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	c, err := ro.queries.GetCommentForEdit(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("%s", err.Error())
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if sess.UserID != c.AuthorID {
+		httpx.ErrorJSON(w, http.StatusForbidden, "only the author can edit this comment.")
+		return
+	}
+
+	ro.RenderPage(w, r, "comment_edit", "edit comment", CommentEditPageData{
+		c,
+		"",
+	})
+}
+
+func (ro *Router) handleCommentEdit(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFromContext(r.Context())
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		return
+	}
+
+	body := strings.TrimSpace(r.FormValue("body"))
+
+	if body == "" {
+		c, err := ro.queries.GetCommentForEdit(r.Context(), id)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				http.NotFound(w, r)
+				return
+			}
+			log.Printf("%s", err.Error())
+			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+
+		if c.AuthorID != sess.UserID {
+			http.NotFound(w, r)
+			return
+		}
+
+		ro.RenderPage(w, r, "comment_edit", "edit comment", CommentEditPageData{
+			GetCommentForEditRow: c,
+			Error:                "body is required",
+		})
+		return
+	}
+
+	ec, err := ro.queries.EditComment(r.Context(), store.EditCommentParams{
+		ID:       id,
+		AuthorID: sess.UserID,
+		Body:     new(body),
+	})
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("edit comment: %v", err)
+		http.Error(w, "could not edit comment", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", ec.PostID), http.StatusSeeOther)
 }
 
 func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {

@@ -121,12 +121,11 @@ func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		log.Printf("%s", err.Error())
+		log.Printf("get post: %s", err.Error())
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
-	log.Printf("%q :: %q", sess.UserID, row.AuthorID)
 	if sess.UserID != row.AuthorID {
 		httpx.ErrorJSON(w, http.StatusForbidden, "only the author can edit this post.")
 		return
@@ -159,7 +158,12 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 	if title == "" || body == "" {
 		row, err := ro.queries.GetPost(r.Context(), id)
 		if err != nil {
-			http.NotFound(w, r)
+			if errors.Is(err, pgx.ErrNoRows) {
+				http.NotFound(w, r)
+				return
+			}
+			log.Printf("get post for edit: %v", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
 		// not matching user id to author

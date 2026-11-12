@@ -1,0 +1,30 @@
+{{ define "comment_edit" }}
+
+<main class="submit-main">
+    <form method="post" class="writing-form" action="/comments/{{ .Data.ID }}/edit">
+        <h2 class="make-post-title">edit comment</h2>
+        {{ if .Data.Error }}
+        <p class="form-error">{{ .Data.Error }}</p>
+        {{ end }}
+        <textarea
+            id="body"
+            class="body-textarea"
+            name="body"
+            type="textarea"
+            placeholder="Use bananas for scale."
+            required
+        >
+            {{- .Data.Body -}}
+        </textarea>
+        <button class="submit-btn" type="submit">save edit</button>
+        <a class="cancel-go-back" href="/p/{{ .Data.PostID }}">cancel and go back</a>
+    </form>
+</main>
+
+<style>
+    #body {
+        min-height: auto; !important
+    }
+</style>
+
+{{ end }}

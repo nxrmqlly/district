@@ -18,6 +18,22 @@ OR EXISTS (
 )
 RETURNING *;
 
+-- name: EditComment :one
+UPDATE comments
+    SET body = $3,
+        edited_at = NOW()
+WHERE id = $1
+    AND author_id = $2
+    AND deleted_at IS NULL
+RETURNING *;
+
+-- name: GetCommentForEdit :one
+SELECT c.*, u.username as author_username
+FROM comments c
+LEFT JOIN users u ON u.id = c.author_id
+WHERE c.id = $1
+    AND c.deleted_at IS NULL;
+
 -- name: SoftDeleteComment :execrows
 UPDATE comments
 SET deleted_at = NOW(),
@@ -55,3 +71,7 @@ WHERE id = $1
   AND post_id = $2
   AND deleted_at IS NULL
 FOR UPDATE;
+
+
+-- name: GrabAllComments :many
+SELECT * FROM comments;

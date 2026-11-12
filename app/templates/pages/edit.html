@@ -1,8 +1,8 @@
 {{ define "edit" }}
 
 <main class="submit-main">
-    <form method="post" class="submit-post" action="/p/{{ .Data.ID }}/edit">
-        <h2 class="make-post-title">new post</h2>
+    <form method="post" class="writing-form" action="/p/{{ .Data.ID }}/edit">
+        <h2 class="make-post-title">edit post</h2>
         {{ if .Data.Error }}
         <p class="form-error">{{ .Data.Error }}</p>
         {{ end }}
@@ -29,57 +29,8 @@
             {{- .Data.Body -}}
         </textarea>
         <button class="submit-btn" type="submit">save edit</button>
+        <a class="cancel-go-back" href="/p/{{ .Data.ID }}">cancel and go back</a>
     </form>
 </main>
-
-<style>
-    .submit-main {
-        background-color: var(--bg);
-        margin-bottom: 2rem;
-    }
-
-    .submit-post {
-        display: flex;
-        flex-direction: column;
-        margin-top: 1em;
-        width: 100%;
-        gap: 1rem;
-
-        & > * {
-            width: 100%;
-        }
-
-        & > textarea {
-            resize: vertical;
-            min-height: 400px;
-        }
-    }
-
-    .make-post-title {
-        font-weight: 400;
-        font-family: var(--font);
-    }
-
-    #title-parent {
-        display: flex;
-        padding: 0;
-
-        input {
-            flex: 1;
-            min-width: 0;
-            margin: 0;
-        }
-
-        label {
-            padding: 0.4rem 1rem;
-            border-right: solid 1px var(--border);
-            font-size: 1.5rem;
-            color: var(--text-muted);
-            margin: 0;
-            background-color: var(--surface-sunken);
-            border-bottom: 1px solid var(--border);
-        }
-    }
-</style>
 
 {{ end }}

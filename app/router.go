@@ -69,6 +69,8 @@ func (ro *Router) routes() error {
 	ro.Handle("POST /p/{id}/edit", ro.handlePostEdit, ro.RequireAuth)
 	ro.Handle("POST /p/{id}/delete", ro.handlePostDelete, ro.RequireAuth)
 	ro.Handle("POST /p/{id}/comment", ro.handleCommentCreate, ro.RequireAuth)
+	ro.Handle("GET  /comments/{id}/edit", ro.handleCommentEditView, ro.RequireAuthRedirect)
+	ro.Handle("POST /comments/{id}/edit", ro.handleCommentEdit, ro.RequireAuth)
 	ro.Handle("POST /comments/{id}/delete", ro.handleCommentDelete, ro.RequireAuth)
 	ro.Handle("GET  /login", ro.handleLoginView)
 	ro.Handle("POST /login", ro.handleLogin)

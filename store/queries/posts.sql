@@ -21,7 +21,8 @@ ORDER BY p.created_at DESC;
 UPDATE posts
     SET title = $3,
         body = $4,
-        embed_url = $5
+        embed_url = $5,
+        edited_at = NOW()
 WHERE id = $1
     AND author_id = $2
     AND deleted_at IS NULL

@@ -8,26 +8,28 @@
             <div class="post-meta">
                 <span>
                     {{ if not .Data.DeletedAt }}
-                    <a
-                        class="post-meta-link"
-                        href="/u/{{ .Data.AuthorUsername }}"
-                    >
+                        <a class="post-meta-link" href="/u/{{ .Data.AuthorUsername }}">
                             {{- .Data.AuthorUsername -}}
-                    </a>
+                        </a>
                     {{ else }}
                         [deleted]
                     {{ end }}
-                </span>
-                <span> | {{ timeago .Data.CreatedAt }} </span>
+
                 <span>
-                    {{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }} |
-                    <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
-                    <form
-                        class="inline-form meta-form"
-                        action="/p/{{ .Data.ID }}/delete"
-                        method="post">
-                        <button type="submit">delete</button>
-                    </form>
+                    | {{ timeago .Data.CreatedAt }}
+                </span>
+                <span>
+                    {{ if .Data.EditedAt }} | (edited) {{ end }}
+                </span>
+                <span>
+                    {{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }}
+                        | <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
+                        | <form
+                            class="inline-form meta-form"
+                            action="/p/{{ .Data.ID }}/delete"
+                            method="post">
+                            <button type="submit">delete</button>
+                        </form>
                     {{ end }}
                 </span>
             </div>
@@ -148,6 +150,7 @@
         & > .comment-meta {
             font-size: 0.75rem;
             color: var(--text-muted);
+            padding-top: 0.4rem;
 
             & > button {
                 padding: 0;
