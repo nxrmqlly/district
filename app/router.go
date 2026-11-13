@@ -44,6 +44,8 @@ func NewRouter(pool *pgxpool.Pool) (*Router, error) {
 	return &ro, nil
 }
 
+const themeDir = "./themes"
+
 //go:embed static
 var staticFS embed.FS
 
@@ -61,6 +63,7 @@ func (ro *Router) routes() error {
 	}
 
 	ro.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
+	ro.mux.Handle("GET /themes/", http.StripPrefix("/themes/", http.FileServer(http.Dir(themeDir))))
 	ro.Handle("GET  /{$}", ro.handleHome)
 	ro.Handle("GET  /submit", ro.handleSubmitView, ro.RequireAuthRedirect)
 	ro.Handle("POST /submit", ro.handleSubmitCreate, ro.RequireAuth)
@@ -77,6 +80,8 @@ func (ro *Router) routes() error {
 	ro.Handle("GET  /register", ro.handleRegisterView)
 	ro.Handle("POST /register", ro.handleRegister)
 	ro.Handle("POST /logout", ro.handleLogout, ro.RequireAuth)
+	ro.Handle("GET  /settings", ro.handleSettingsView, ro.RequireAuthRedirect)
+	ro.Handle("POST /settings/email", ro.handleSettingsEmail, ro.RequireAuth)
 
 	return nil
 }

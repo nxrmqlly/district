@@ -12,10 +12,16 @@
             <a href="/">home</a> | <a href="/submit">write</a>
         </div>
         <div class="user-details">
-            {{ if .Session }} {{ .Session.Username }} |
-            <form action="/logout" method="post">
-                <button type="submit">logout</button>
-            </form>
+            {{ if .Session }}
+                <a href="/u/{{ .Session.Username }}">
+                    {{- .Session.Username -}}
+                </a> |
+                <a href="/settings">
+                    {{- "settings" -}}
+                </a> |
+                <form action="/logout" method="post">
+                    <button type="submit">logout</button>
+                </form>
             {{ else }}
             <a href="/login">login</a>
             {{ end }}

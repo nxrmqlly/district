@@ -4,7 +4,7 @@
     <form method="post" class="auth-form" action="/login">
         <h2>log in</h2>
         {{ if .Data.Error }}
-        <p class="form-error">{{ .Data.Error }}</p>
+            <p class="form-error">{{ .Data.Error }}</p>
         {{ end }}
         <span class="details-parent">
             <label for="login">email/user</label>

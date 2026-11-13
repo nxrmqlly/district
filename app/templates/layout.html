@@ -1,15 +1,28 @@
 {{ define "layout" }}
-
 <!doctype html>
-<html lang="en" data-theme="kanagawa-lotus">
+<html lang="en" data-theme="">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>
-            {{- if .Title -}} {{ .Title }} | {{ end -}} {{ .Site.Name }}
+            {{ if .Title }} {{- .Title }} | {{ end -}} {{ .Site.Name }}
         </title>
+        <script>
+            (() => {
+                const saved = localStorage.getItem("theme");
+                if (saved) {
+                    document.documentElement.dataset.theme = saved;
+                }
+            })();
+        </script>
+
         <link rel="stylesheet" href="/static/global.css" />
         <link rel="stylesheet" href="/static/themes.builtin.css" />
+        {{ range .Themes }}
+            {{ if .CSS }}
+                <link rel="stylesheet" href="{{ .CSS }}" />
+            {{ end }}
+        {{ end }}
         <script
             src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.js"
             integrity="sha384-gmJEF2eAKY4e+FDN+qtKIivWyb6ANwDB7JUdUybKgQspPKyEX/pIRZG/0uaRoW2C"
@@ -19,6 +32,7 @@
             defer
             src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"
         ></script>
+        <script src="/static/js/app.js" defer></script>
     </head>
     <body>
         {{ template "header" . }}

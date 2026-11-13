@@ -13,12 +13,15 @@ type Config struct {
 	Server       `toml:"server"`
 	Session      `toml:"session"`
 	Registration `toml:"registration"`
+
+	Themes *ThemeRegistry `toml:"-"`
 }
 
 type Site struct {
-	Name         string `toml:"name"`
-	Description  string `toml:"description"`
-	DefaultTheme string `toml:"default_theme"`
+	Name                 string `toml:"name"`
+	Description          string `toml:"description"`
+	DefaultTheme         string `toml:"default_theme"`
+	ExcludeBuiltinThemes bool   `toml:"exclude_builtin_themes"`
 }
 
 type Server struct {
@@ -58,6 +61,24 @@ func MustLoad() {
 	if _, err := toml.Decode(string(data), cfg); err != nil {
 		panic(fmt.Sprintf("error parsing config: %v", err))
 	}
+
+	var builtin []Theme
+	if cfg.ExcludeBuiltinThemes {
+		builtin = []Theme{}
+	} else {
+		builtin = builtinThemes()
+	}
+	
+	tr, err := BuildThemeRegistry("./themes", builtin)
+	if err != nil {
+		panic(fmt.Sprintf("can't process themes: %v", err))
+	}
+	
+	if !tr.Exists(cfg.DefaultTheme) {
+		panic(fmt.Sprintf("unknown default theme: %q", cfg.DefaultTheme))
+	}
+
+	cfg.Themes = tr
 	instance = cfg
 }
 

@@ -36,6 +36,10 @@ body {
 @media (max-width: 480px) {
 }
 
+noscript {
+    color: var(--error);
+}
+
 footer {
     color: var(--text-subtle);
     width: 100%;
@@ -101,7 +105,7 @@ select {
     flex-direction: column;
     margin-top: 1em;
     width: 100%;
-    gap: 1rem;
+    gap: 1rem 0;
 
     & > * {
         width: 100%;
@@ -138,7 +142,7 @@ select {
         margin-top: 1.4rem;
 
         & > a {
-            color: var(--text);
+            color: var(--accent);
             &:active {
                 color: var(--primary);
             }
@@ -221,4 +225,10 @@ select {
         color: var(--primary);
         text-decoration: underline;
     }
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 400;
+    margin-bottom: 0;
+
 }

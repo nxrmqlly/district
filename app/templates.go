@@ -21,6 +21,7 @@ type PageContext struct {
 	Page    string
 	Title   string
 	Session *auth.AuthSession
+	Themes  []config.Theme
 	Site    config.Site
 	Data    any
 }
@@ -89,6 +90,7 @@ func (ro *Router) RenderPage(w http.ResponseWriter, r *http.Request, page, title
 	if err := ro.templates.ExecuteTemplate(w, "layout", PageContext{
 		Page:    page,
 		Title:   title,
+		Themes:  config.Get().Themes.All(),
 		Site:    config.Get().Site,
 		Session: sess,
 		Data:    data,

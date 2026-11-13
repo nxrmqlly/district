@@ -71,7 +71,3 @@ WHERE id = $1
   AND post_id = $2
   AND deleted_at IS NULL
 FOR UPDATE;
-
-
--- name: GrabAllComments :many
-SELECT * FROM comments;
