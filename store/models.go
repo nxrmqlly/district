@@ -19,6 +19,14 @@ type Comment struct {
 	CreatedAt time.Time
 	DeletedAt *time.Time
 	EditedAt  *time.Time
+	Score     int64
+}
+
+type CommentVote struct {
+	CommentID int64
+	VoterID   int64
+	Value     int16
+	CreatedAt time.Time
 }
 
 type Post struct {
@@ -30,6 +38,14 @@ type Post struct {
 	CreatedAt time.Time
 	DeletedAt *time.Time
 	EditedAt  *time.Time
+	Score     int64
+}
+
+type PostVote struct {
+	PostID    int64
+	VoterID   int64
+	Value     int16
+	CreatedAt time.Time
 }
 
 type Session struct {
@@ -50,4 +66,5 @@ type User struct {
 	CreatedAt     time.Time
 	DeletedAt     *time.Time
 	DeactivatedAt *time.Time
+	Karma         int64
 }

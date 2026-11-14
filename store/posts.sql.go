@@ -21,7 +21,7 @@ UPDATE posts
 WHERE id = $1
     AND author_id = $2
     AND deleted_at IS NULL
-RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at
+RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at, score
 `
 
 type EditPostParams struct {
@@ -50,12 +50,13 @@ func (q *Queries) EditPost(ctx context.Context, arg EditPostParams) (Post, error
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.EditedAt,
+		&i.Score,
 	)
 	return i, err
 }
 
 const getPost = `-- name: GetPost :one
-SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, u.username as author_username
+SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, p.score, u.username as author_username
 FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE p.id = $1
@@ -70,6 +71,7 @@ type GetPostRow struct {
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
+	Score          int64
 	AuthorUsername *string
 }
 
@@ -85,13 +87,14 @@ func (q *Queries) GetPost(ctx context.Context, id int64) (GetPostRow, error) {
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.EditedAt,
+		&i.Score,
 		&i.AuthorUsername,
 	)
 	return i, err
 }
 
 const getPostsByUsername = `-- name: GetPostsByUsername :many
-SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, u.username as author_username
+SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, p.score, u.username as author_username
 FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE lower(u.username) = lower($1::text)
@@ -107,6 +110,7 @@ type GetPostsByUsernameRow struct {
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
+	Score          int64
 	AuthorUsername *string
 }
 
@@ -128,6 +132,7 @@ func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]Ge
 			&i.CreatedAt,
 			&i.DeletedAt,
 			&i.EditedAt,
+			&i.Score,
 			&i.AuthorUsername,
 		); err != nil {
 			return nil, err
@@ -197,7 +202,7 @@ const newPost = `-- name: NewPost :one
 INSERT INTO posts
 (author_id, title, embed_url, body)
 VALUES ($1, $2, $3, $4)
-RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at
+RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at, score
 `
 
 type NewPostParams struct {
@@ -224,6 +229,7 @@ func (q *Queries) NewPost(ctx context.Context, arg NewPostParams) (Post, error) 
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.EditedAt,
+		&i.Score,
 	)
 	return i, err
 }
@@ -250,4 +256,71 @@ func (q *Queries) SoftDeletePost(ctx context.Context, arg SoftDeletePostParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const upsertPostVote = `-- name: UpsertPostVote :one
+WITH target_post AS (
+    SELECT id, author_id
+    FROM posts p
+    WHERE p.id = $1 AND p.author_id != $2
+),
+old_vote AS (
+    SELECT value
+    FROM post_votes
+    WHERE post_id = $1 AND voter_id = $2
+),
+upserted AS (
+    INSERT INTO post_votes (post_id, voter_id, value)
+    SELECT id, $2, $3
+    FROM target_post
+    ON CONFLICT (post_id, voter_id)
+    DO UPDATE SET value = EXCLUDED.value
+    WHERE post_votes.value IS DISTINCT FROM EXCLUDED.value
+        RETURNING value
+),
+delta_calc AS (
+    SELECT
+    CASE
+        WHEN EXISTS (SELECT 1 FROM upserted)
+        THEN (SELECT value FROM upserted) - COALESCE(
+            (SELECT value FROM old_vote), 0
+        )
+        ELSE 0
+    END
+        AS diff
+),
+updated_post AS (
+    UPDATE posts
+    SET score = score + (SELECT diff from delta_calc)
+    WHERE id = $1 AND (SELECT diff FROM delta_calc) != 0
+    RETURNING author_id, score
+),
+updated_user AS (
+    UPDATE users
+    SET karma = karma + (SELECT diff FROM delta_calc)
+    WHERE id = (SELECT author_id FROM updated_post)
+)
+SELECT COALESCE(
+    (SELECT score FROM updated_post),
+    (SELECT score FROM posts p WHERE p.id = $1)
+) AS new_post_score,
+(SELECT diff FROM delta_calc)::int AS applied_delta
+`
+
+type UpsertPostVoteParams struct {
+	PostID  int64
+	VoterID uuid.UUID
+	Value   int16
+}
+
+type UpsertPostVoteRow struct {
+	NewPostScore interface{}
+	AppliedDelta int32
+}
+
+func (q *Queries) UpsertPostVote(ctx context.Context, arg UpsertPostVoteParams) (UpsertPostVoteRow, error) {
+	row := q.db.QueryRow(ctx, upsertPostVote, arg.PostID, arg.VoterID, arg.Value)
+	var i UpsertPostVoteRow
+	err := row.Scan(&i.NewPostScore, &i.AppliedDelta)
+	return i, err
 }

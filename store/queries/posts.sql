@@ -54,3 +54,52 @@ SELECT id, author_id, deleted_at
 FROM posts
 WHERE id = $1
 FOR UPDATE;
+
+
+-- name: UpsertPostVote :one
+WITH target_post AS (
+    SELECT id, author_id
+    FROM posts p
+    WHERE p.id = @post_id AND p.author_id != @voter_id
+),
+old_vote AS (
+    SELECT value
+    FROM post_votes
+    WHERE post_id = @post_id AND voter_id = @voter_id
+),
+upserted AS (
+    INSERT INTO post_votes (post_id, voter_id, value)
+    SELECT id, @voter_id, @value
+    FROM target_post
+    ON CONFLICT (post_id, voter_id)
+    DO UPDATE SET value = EXCLUDED.value
+    WHERE post_votes.value IS DISTINCT FROM EXCLUDED.value
+        RETURNING value
+),
+delta_calc AS (
+    SELECT
+    CASE
+        WHEN EXISTS (SELECT 1 FROM upserted)
+        THEN (SELECT value FROM upserted) - COALESCE(
+            (SELECT value FROM old_vote), 0
+        )
+        ELSE 0
+    END
+        AS diff
+),
+updated_post AS (
+    UPDATE posts
+    SET score = score + (SELECT diff from delta_calc)
+    WHERE id = @post_id AND (SELECT diff FROM delta_calc) != 0
+    RETURNING author_id, score
+),
+updated_user AS (
+    UPDATE users
+    SET karma = karma + (SELECT diff FROM delta_calc)
+    WHERE id = (SELECT author_id FROM updated_post)
+)
+SELECT COALESCE(
+    (SELECT score FROM updated_post),
+    (SELECT score FROM posts p WHERE p.id = @post_id)
+) AS new_post_score,
+(SELECT diff FROM delta_calc)::int AS applied_delta;

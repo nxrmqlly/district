@@ -12,7 +12,7 @@ import (
 )
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at FROM users WHERE id = $1
+SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at, karma FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -26,12 +26,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.DeactivatedAt,
+		&i.Karma,
 	)
 	return i, err
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at FROM users
+SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at, karma FROM users
 WHERE lower(email) = lower($1::text)
     OR lower(username) = lower($1::text)
 `
@@ -47,12 +48,13 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.DeactivatedAt,
+		&i.Karma,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at FROM users WHERE lower(username) = lower($1::text)
+SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at, karma FROM users WHERE lower(username) = lower($1::text)
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -66,6 +68,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.DeactivatedAt,
+		&i.Karma,
 	)
 	return i, err
 }
@@ -73,7 +76,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 const newUser = `-- name: NewUser :one
 INSERT INTO users (username, email, passwd_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, email, passwd_hash, created_at, deleted_at, deactivated_at
+RETURNING id, username, email, passwd_hash, created_at, deleted_at, deactivated_at, karma
 `
 
 type NewUserParams struct {
@@ -93,6 +96,32 @@ func (q *Queries) NewUser(ctx context.Context, arg NewUserParams) (User, error) 
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.DeactivatedAt,
+		&i.Karma,
 	)
 	return i, err
+}
+
+const reconcileUserKarma = `-- name: ReconcileUserKarma :exec
+UPDATE users u
+SET karma = (
+    COALSESCE((
+        SELECT SUM(pv.value)
+        FROM posts p
+        JOIN post_votes pv ON p.id = pv.post_id
+        WHERE p.author_id = $1
+    ), 0)
+    +
+    COALSESCE((
+        SELECT SUM(cv.value)
+        FROM comments c
+        JOIN comment_votes cv ON c.id = cv.comment_id
+        WHERE c.author_id = $1
+    ), 0)
+)
+WHERE u.id = $1
+`
+
+func (q *Queries) ReconcileUserKarma(ctx context.Context, authorID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, reconcileUserKarma, authorID)
+	return err
 }

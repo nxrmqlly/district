@@ -23,7 +23,7 @@ OR EXISTS (
     WHERE id = $2::BIGINT --  check if the parent comment exists on the post
         AND post_id = $1
 )
-RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at
+RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at, score
 `
 
 type CreateCommentParams struct {
@@ -50,6 +50,7 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.EditedAt,
+		&i.Score,
 	)
 	return i, err
 }
@@ -61,7 +62,7 @@ UPDATE comments
 WHERE id = $1
     AND author_id = $2
     AND deleted_at IS NULL
-RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at
+RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at, score
 `
 
 type EditCommentParams struct {
@@ -82,12 +83,13 @@ func (q *Queries) EditComment(ctx context.Context, arg EditCommentParams) (Comme
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.EditedAt,
+		&i.Score,
 	)
 	return i, err
 }
 
 const getCommentForEdit = `-- name: GetCommentForEdit :one
-SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, u.username as author_username
+SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score, u.username as author_username
 FROM comments c
 LEFT JOIN users u ON u.id = c.author_id
 WHERE c.id = $1
@@ -103,6 +105,7 @@ type GetCommentForEditRow struct {
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
+	Score          int64
 	AuthorUsername *string
 }
 
@@ -118,6 +121,7 @@ func (q *Queries) GetCommentForEdit(ctx context.Context, id int64) (GetCommentFo
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.EditedAt,
+		&i.Score,
 		&i.AuthorUsername,
 	)
 	return i, err
@@ -135,7 +139,7 @@ func (q *Queries) GetCommentPostID(ctx context.Context, id int64) (int64, error)
 }
 
 const getCommentsByPost = `-- name: GetCommentsByPost :many
-SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, u.username AS author_username
+SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score, u.username AS author_username
 FROM comments c
 JOIN users u ON u.id = c.author_id
 WHERE c.post_id = $1
@@ -151,6 +155,7 @@ type GetCommentsByPostRow struct {
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
+	Score          int64
 	AuthorUsername *string
 }
 
@@ -172,6 +177,7 @@ func (q *Queries) GetCommentsByPost(ctx context.Context, postID int64) ([]GetCom
 			&i.CreatedAt,
 			&i.DeletedAt,
 			&i.EditedAt,
+			&i.Score,
 			&i.AuthorUsername,
 		); err != nil {
 			return nil, err
@@ -284,4 +290,71 @@ func (q *Queries) SoftDeleteComment(ctx context.Context, arg SoftDeleteCommentPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const upsertCommentVote = `-- name: UpsertCommentVote :one
+WITH target_comment AS (
+    SELECT id, author_id
+    FROM comments c
+    WHERE c.id = $1 AND c.author_id != $2
+),
+old_vote AS (
+    SELECT value
+    FROM comment_votes
+    WHERE comment_id = $1 AND voter_id = $2
+),
+upserted AS (
+    INSERT INTO comment_votes (comment_id, voter_id, value)
+    SELECT id, $2, $3
+    FROM target_comment
+    ON CONFLICT (comment_id, voter_id)
+    DO UPDATE SET value = EXCLUDED.value
+    WHERE comment_votes.value IS DISTINCT FROM EXCLUDED.value
+        RETURNING value
+),
+delta_calc AS (
+    SELECT
+    CASE
+        WHEN EXISTS (SELECT 1 FROM upserted)
+        THEN (SELECT value FROM upserted) - COALESCE(
+            (SELECT value FROM old_vote), 0
+        )
+        ELSE 0
+    END
+        AS diff
+),
+updated_comment AS (
+    UPDATE comments
+    SET score = score + (SELECT diff from delta_calc)
+    WHERE id = $1 AND (SELECT diff FROM delta_calc) != 0
+    RETURNING author_id, score
+),
+updated_user AS (
+    UPDATE users
+    SET karma = karma + (SELECT diff FROM delta_calc)
+    WHERE id = (SELECT author_id FROM updated_comment)
+)
+SELECT COALESCE(
+    (SELECT score FROM updated_comment),
+    (SELECT score FROM comments c WHERE c.id = $1)
+) AS new_comment_score,
+(SELECT diff FROM delta_calc)::int AS applied_delta
+`
+
+type UpsertCommentVoteParams struct {
+	CommentID int64
+	VoterID   uuid.UUID
+	Value     int16
+}
+
+type UpsertCommentVoteRow struct {
+	NewCommentScore interface{}
+	AppliedDelta    int32
+}
+
+func (q *Queries) UpsertCommentVote(ctx context.Context, arg UpsertCommentVoteParams) (UpsertCommentVoteRow, error) {
+	row := q.db.QueryRow(ctx, upsertCommentVote, arg.CommentID, arg.VoterID, arg.Value)
+	var i UpsertCommentVoteRow
+	err := row.Scan(&i.NewCommentScore, &i.AppliedDelta)
+	return i, err
 }

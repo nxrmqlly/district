@@ -71,3 +71,51 @@ WHERE id = $1
   AND post_id = $2
   AND deleted_at IS NULL
 FOR UPDATE;
+
+-- name: UpsertCommentVote :one
+WITH target_comment AS (
+    SELECT id, author_id
+    FROM comments c
+    WHERE c.id = @comment_id AND c.author_id != @voter_id
+),
+old_vote AS (
+    SELECT value
+    FROM comment_votes
+    WHERE comment_id = @comment_id AND voter_id = @voter_id
+),
+upserted AS (
+    INSERT INTO comment_votes (comment_id, voter_id, value)
+    SELECT id, @voter_id, @value
+    FROM target_comment
+    ON CONFLICT (comment_id, voter_id)
+    DO UPDATE SET value = EXCLUDED.value
+    WHERE comment_votes.value IS DISTINCT FROM EXCLUDED.value
+        RETURNING value
+),
+delta_calc AS (
+    SELECT
+    CASE
+        WHEN EXISTS (SELECT 1 FROM upserted)
+        THEN (SELECT value FROM upserted) - COALESCE(
+            (SELECT value FROM old_vote), 0
+        )
+        ELSE 0
+    END
+        AS diff
+),
+updated_comment AS (
+    UPDATE comments
+    SET score = score + (SELECT diff from delta_calc)
+    WHERE id = @comment_id AND (SELECT diff FROM delta_calc) != 0
+    RETURNING author_id, score
+),
+updated_user AS (
+    UPDATE users
+    SET karma = karma + (SELECT diff FROM delta_calc)
+    WHERE id = (SELECT author_id FROM updated_comment)
+)
+SELECT COALESCE(
+    (SELECT score FROM updated_comment),
+    (SELECT score FROM comments c WHERE c.id = @comment_id)
+) AS new_comment_score,
+(SELECT diff FROM delta_calc)::int AS applied_delta;
