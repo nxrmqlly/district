@@ -2,6 +2,7 @@
 name = "district."
 description = "bring back y2k forums"
 default_theme = "ayu-dark"
+exclude_builtin_themes = false
 
 [server]
 address = ":2468"
