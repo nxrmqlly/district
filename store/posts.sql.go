@@ -179,22 +179,26 @@ func (q *Queries) HasPostComments(ctx context.Context, postID int64) (bool, erro
 }
 
 const lockPost = `-- name: LockPost :one
-SELECT id, author_id, deleted_at
+SELECT id, author_id, title, embed_url, body, created_at, deleted_at, edited_at, score
 FROM posts
 WHERE id = $1
 FOR UPDATE
 `
 
-type LockPostRow struct {
-	ID        int64
-	AuthorID  uuid.UUID
-	DeletedAt *time.Time
-}
-
-func (q *Queries) LockPost(ctx context.Context, id int64) (LockPostRow, error) {
+func (q *Queries) LockPost(ctx context.Context, id int64) (Post, error) {
 	row := q.db.QueryRow(ctx, lockPost, id)
-	var i LockPostRow
-	err := row.Scan(&i.ID, &i.AuthorID, &i.DeletedAt)
+	var i Post
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.Title,
+		&i.EmbedUrl,
+		&i.Body,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.EditedAt,
+		&i.Score,
+	)
 	return i, err
 }
 
@@ -262,7 +266,9 @@ const upsertPostVote = `-- name: UpsertPostVote :one
 WITH target_post AS (
     SELECT id, author_id
     FROM posts p
-    WHERE p.id = $1 AND p.author_id != $2
+    WHERE p.id = $1
+        AND p.author_id != $2
+        AND p.deleted_at IS NULL
 ),
 old_vote AS (
     SELECT value

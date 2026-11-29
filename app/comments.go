@@ -76,7 +76,7 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 
 	// if it is a reply
 	if parentID != nil {
-		_, err := qtx.LockCommentForReply(r.Context(), store.LockCommentForReplyParams{
+		_, err := qtx.LockComment(r.Context(), store.LockCommentParams{
 			ID:     *parentID,
 			PostID: postID,
 		})
@@ -149,6 +149,7 @@ type CommentTree struct {
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
+	Score          int64
 
 	Session *auth.AuthSession // convinience for ui
 
@@ -176,6 +177,7 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 			CreatedAt:      c.CreatedAt,
 			DeletedAt:      c.DeletedAt,
 			EditedAt:       c.EditedAt,
+			Score:          c.Score,
 
 			Session: sess,
 		}
@@ -339,7 +341,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row, err := qtx.LockCommentForDelete(r.Context(), store.LockCommentForDeleteParams{
+	row, err := qtx.LockComment(r.Context(), store.LockCommentParams{
 		ID:     id,
 		PostID: postID,
 	})
@@ -389,4 +391,26 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, fmt.Sprintf("/p/%d", postID), http.StatusSeeOther)
+}
+
+func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
+	_, _ = SessionFromContext(r.Context())
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	_, err = ro.queries.GetCommentPostID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("get comment post id %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
 }

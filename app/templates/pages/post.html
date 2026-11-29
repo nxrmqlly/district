@@ -148,6 +148,7 @@
     .comment {
         padding-top: 0.75rem;
 
+
         & > .comment-meta {
             font-size: 0.75rem;
             color: var(--text-muted);
@@ -162,6 +163,12 @@
                 color: var(--text-muted);
                 text-decoration: underline;
                 cursor: pointer;
+            }
+
+            & > .comment-vote-form {
+                & > button {
+                    text-decoration: none; !important
+                }
             }
         }
 

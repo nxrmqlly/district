@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:ital,wght@0,100..900;1,100..900&family=Instrument+Serif:ital@0;1&display=swap");
+
 [data-theme="ayu-dark"] {
     --bg: #0f1419;
     --surface: #14191f;
@@ -22,6 +24,8 @@
     --warning-hover: #ffb454;
 
     --error: #ff3333;
+
+    --font: "Geist", sans-serif;
 }
 
 [data-theme="kanagawa-lotus"] {
@@ -49,4 +53,6 @@
     --warning-hover: #cc6d00;
 
     --error: #e82424;
+
+    --font: "Geist", sans-serif;
 }

@@ -78,6 +78,10 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 
 	post, err := ro.queries.GetPost(r.Context(), id)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return
 	}

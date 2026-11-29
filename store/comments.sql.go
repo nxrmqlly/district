@@ -223,8 +223,8 @@ func (q *Queries) HasCommentReplies(ctx context.Context, parentID *int64) (bool,
 	return exists, err
 }
 
-const lockCommentForDelete = `-- name: LockCommentForDelete :one
-SELECT id, author_id
+const lockComment = `-- name: LockComment :one
+SELECT id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at, score
 FROM comments
 WHERE id = $1
   AND post_id = $2
@@ -232,42 +232,26 @@ WHERE id = $1
 FOR UPDATE
 `
 
-type LockCommentForDeleteParams struct {
+type LockCommentParams struct {
 	ID     int64
 	PostID int64
 }
 
-type LockCommentForDeleteRow struct {
-	ID       int64
-	AuthorID uuid.UUID
-}
-
-func (q *Queries) LockCommentForDelete(ctx context.Context, arg LockCommentForDeleteParams) (LockCommentForDeleteRow, error) {
-	row := q.db.QueryRow(ctx, lockCommentForDelete, arg.ID, arg.PostID)
-	var i LockCommentForDeleteRow
-	err := row.Scan(&i.ID, &i.AuthorID)
+func (q *Queries) LockComment(ctx context.Context, arg LockCommentParams) (Comment, error) {
+	row := q.db.QueryRow(ctx, lockComment, arg.ID, arg.PostID)
+	var i Comment
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.ParentID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.EditedAt,
+		&i.Score,
+	)
 	return i, err
-}
-
-const lockCommentForReply = `-- name: LockCommentForReply :one
-SELECT id
-FROM comments
-WHERE id = $1
-  AND post_id = $2
-  AND deleted_at IS NULL
-FOR UPDATE
-`
-
-type LockCommentForReplyParams struct {
-	ID     int64
-	PostID int64
-}
-
-func (q *Queries) LockCommentForReply(ctx context.Context, arg LockCommentForReplyParams) (int64, error) {
-	row := q.db.QueryRow(ctx, lockCommentForReply, arg.ID, arg.PostID)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const softDeleteComment = `-- name: SoftDeleteComment :execrows
@@ -296,7 +280,9 @@ const upsertCommentVote = `-- name: UpsertCommentVote :one
 WITH target_comment AS (
     SELECT id, author_id
     FROM comments c
-    WHERE c.id = $1 AND c.author_id != $2
+    WHERE c.id = $1
+        AND c.author_id != $2
+        AND c.deleted_at IS NULL
 ),
 old_vote AS (
     SELECT value

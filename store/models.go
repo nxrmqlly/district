@@ -24,7 +24,7 @@ type Comment struct {
 
 type CommentVote struct {
 	CommentID int64
-	VoterID   int64
+	VoterID   uuid.UUID
 	Value     int16
 	CreatedAt time.Time
 }
@@ -43,7 +43,7 @@ type Post struct {
 
 type PostVote struct {
 	PostID    int64
-	VoterID   int64
+	VoterID   uuid.UUID
 	Value     int16
 	CreatedAt time.Time
 }

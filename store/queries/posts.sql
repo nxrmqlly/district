@@ -50,17 +50,18 @@ SELECT EXISTS (
 );
 
 -- name: LockPost :one
-SELECT id, author_id, deleted_at
+SELECT *
 FROM posts
 WHERE id = $1
 FOR UPDATE;
-
 
 -- name: UpsertPostVote :one
 WITH target_post AS (
     SELECT id, author_id
     FROM posts p
-    WHERE p.id = @post_id AND p.author_id != @voter_id
+    WHERE p.id = @post_id
+        AND p.author_id != @voter_id
+        AND p.deleted_at IS NULL
 ),
 old_vote AS (
     SELECT value
@@ -92,12 +93,12 @@ updated_post AS (
     SET score = score + (SELECT diff from delta_calc)
     WHERE id = @post_id AND (SELECT diff FROM delta_calc) != 0
     RETURNING author_id, score
-),
-updated_user AS (
-    UPDATE users
-    SET karma = karma + (SELECT diff FROM delta_calc)
-    WHERE id = (SELECT author_id FROM updated_post)
 )
+-- updated_user AS (
+--     UPDATE users
+--     SET karma = karma + (SELECT diff FROM delta_calc)
+--     WHERE id = (SELECT author_id FROM updated_post)
+-- )
 SELECT COALESCE(
     (SELECT score FROM updated_post),
     (SELECT score FROM posts p WHERE p.id = @post_id)

@@ -140,7 +140,7 @@ func (s *Service) RegisterUser(ctx context.Context, email, username, passwd stri
 			switch pgErr.ConstraintName {
 			case "users_username_key", "users_username_lower_idx":
 				return nil, ErrUsernameTaken
-			case "users_email_key":
+			case "users_email_key", "users_email_lower_idx":
 				return nil, ErrEmailInUse
 			}
 		}

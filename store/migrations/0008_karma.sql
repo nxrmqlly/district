@@ -1,7 +1,7 @@
 -- +goose Up
 CREATE TABLE post_votes (
     post_id    BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-    voter_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    voter_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     value      SMALLINT NOT NULL CHECK (value IN (-1, 1)),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -12,7 +12,7 @@ ALTER TABLE posts ADD COLUMN score BIGINT NOT NULL DEFAULT 0;
 
 CREATE TABLE comment_votes (
     comment_id    BIGINT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
-    voter_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    voter_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     value         SMALLINT NOT NULL CHECK (value IN (-1, 1)),
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
