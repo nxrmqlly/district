@@ -1,7 +1,13 @@
 -- name: GetCommentsByPost :many
-SELECT c.*, u.username AS author_username
+SELECT
+    c.*,
+    u.username AS author_username,
+    COALESCE(cv.value,0)::SMALLINT as user_vote
 FROM comments c
 JOIN users u ON u.id = c.author_id
+LEFT JOIN comment_votes cv
+    ON cv.comment_id = c.id
+    AND cv.voter_id = sqlc.narg(voter_id)::uuid
 WHERE c.post_id = $1
 ORDER BY c.created_at DESC, c.id ASC;
 
@@ -15,6 +21,7 @@ OR EXISTS (
     FROM comments
     WHERE id = $2::BIGINT --  check if the parent comment exists on the post
         AND post_id = $1
+        AND deleted_at IS NULL
 )
 RETURNING *;
 
@@ -63,3 +70,49 @@ FOR UPDATE;
 
 -- name: GetCommentPostID :one
 SELECT post_id FROM comments WHERE id = $1;
+
+-- name: UpsertCommentVote :one
+WITH target_comment AS (
+    SELECT id, author_id
+    FROM comments c
+    WHERE
+        c.id = @comment_id
+        AND c.author_id != @voter_id
+        AND c.deleted_at IS NULL
+),
+old_vote AS (
+    SELECT value
+    FROM comment_votes
+    WHERE comment_id = @comment_id AND voter_id = @voter_id
+),
+upserted AS (
+    INSERT INTO comment_votes (comment_id, voter_id, value)
+    SELECT id, @voter_id, @value
+    FROM target_comment
+    ON CONFLICT (comment_id, voter_id)
+    DO UPDATE SET value = EXCLUDED.value
+    WHERE comment_votes.value IS DISTINCT FROM EXCLUDED.value
+        RETURNING value
+),
+delta_calc AS (
+    SELECT
+    CASE
+        WHEN EXISTS (SELECT 1 FROM upserted)
+        THEN (SELECT value FROM upserted) - COALESCE(
+            (SELECT value FROM old_vote), 0
+        )
+        ELSE 0
+    END
+        AS diff
+),
+updated_comment AS (
+    UPDATE comments
+    SET score = score + (SELECT diff from delta_calc)
+    WHERE id = @comment_id AND (SELECT diff FROM delta_calc) != 0
+    RETURNING author_id, score
+)
+SELECT COALESCE(
+    (SELECT score FROM updated_comment),
+    (SELECT score FROM comments c WHERE c.id = @comment_id)
+) AS new_comment_score,
+(SELECT diff FROM delta_calc)::int AS applied_delta;

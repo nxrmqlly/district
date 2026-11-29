@@ -22,6 +22,7 @@ OR EXISTS (
     FROM comments
     WHERE id = $2::BIGINT --  check if the parent comment exists on the post
         AND post_id = $1
+        AND deleted_at IS NULL
 )
 RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at, score
 `
@@ -139,12 +140,23 @@ func (q *Queries) GetCommentPostID(ctx context.Context, id int64) (int64, error)
 }
 
 const getCommentsByPost = `-- name: GetCommentsByPost :many
-SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score, u.username AS author_username
+SELECT
+    c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score,
+    u.username AS author_username,
+    COALESCE(cv.value,0)::SMALLINT as user_vote
 FROM comments c
 JOIN users u ON u.id = c.author_id
+LEFT JOIN comment_votes cv
+    ON cv.comment_id = c.id
+    AND cv.voter_id = $2::uuid
 WHERE c.post_id = $1
 ORDER BY c.created_at DESC, c.id ASC
 `
+
+type GetCommentsByPostParams struct {
+	PostID  int64
+	VoterID *uuid.UUID
+}
 
 type GetCommentsByPostRow struct {
 	ID             int64
@@ -157,10 +169,11 @@ type GetCommentsByPostRow struct {
 	EditedAt       *time.Time
 	Score          int64
 	AuthorUsername *string
+	UserVote       int16
 }
 
-func (q *Queries) GetCommentsByPost(ctx context.Context, postID int64) ([]GetCommentsByPostRow, error) {
-	rows, err := q.db.Query(ctx, getCommentsByPost, postID)
+func (q *Queries) GetCommentsByPost(ctx context.Context, arg GetCommentsByPostParams) ([]GetCommentsByPostRow, error) {
+	rows, err := q.db.Query(ctx, getCommentsByPost, arg.PostID, arg.VoterID)
 	if err != nil {
 		return nil, err
 	}
@@ -179,6 +192,7 @@ func (q *Queries) GetCommentsByPost(ctx context.Context, postID int64) ([]GetCom
 			&i.EditedAt,
 			&i.Score,
 			&i.AuthorUsername,
+			&i.UserVote,
 		); err != nil {
 			return nil, err
 		}
@@ -280,7 +294,8 @@ const upsertCommentVote = `-- name: UpsertCommentVote :one
 WITH target_comment AS (
     SELECT id, author_id
     FROM comments c
-    WHERE c.id = $1
+    WHERE
+        c.id = $1
         AND c.author_id != $2
         AND c.deleted_at IS NULL
 ),
@@ -314,11 +329,6 @@ updated_comment AS (
     SET score = score + (SELECT diff from delta_calc)
     WHERE id = $1 AND (SELECT diff FROM delta_calc) != 0
     RETURNING author_id, score
-),
-updated_user AS (
-    UPDATE users
-    SET karma = karma + (SELECT diff FROM delta_calc)
-    WHERE id = (SELECT author_id FROM updated_comment)
 )
 SELECT COALESCE(
     (SELECT score FROM updated_comment),
