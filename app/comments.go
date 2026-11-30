@@ -127,6 +127,7 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 			AuthorID:       c.AuthorID,
 			CreatedAt:      c.CreatedAt,
 			DeletedAt:      c.DeletedAt,
+			UserVote:       0,
 
 			Session: sess,
 
@@ -150,6 +151,7 @@ type CommentTree struct {
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
 	Score          int64
+	UserVote       int16
 
 	Session *auth.AuthSession // convinience for ui
 
@@ -178,6 +180,7 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 			DeletedAt:      c.DeletedAt,
 			EditedAt:       c.EditedAt,
 			Score:          c.Score,
+			UserVote:       c.UserVote,
 
 			Session: sess,
 		}
@@ -394,7 +397,8 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
-	_, _ = SessionFromContext(r.Context())
+	sess, _ := SessionFromContext(r.Context())
+
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
@@ -402,15 +406,81 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = ro.queries.GetCommentPostID(r.Context(), id)
+	postID, err := ro.queries.GetCommentPostID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
 			return
 		}
-		log.Printf("get comment post id %v", err)
+		log.Printf("get comment post id: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
+	if err := r.ParseForm(); err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+	}
+
+	action := r.FormValue("action")
+	tx, err := ro.pool.Begin(r.Context())
+	if err != nil {
+		log.Printf("cmt vote txn: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	qtx := ro.queries.WithTx(tx)
+
+	_, err = qtx.LockComment(r.Context(), store.LockCommentParams{
+		ID:     id,
+		PostID: postID,
+	})
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("lock comment: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	switch action {
+	case "up":
+		row, err := qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
+			CommentID: id,
+			VoterID:   sess.UserID,
+			Value:     1,
+		})
+		fmt.Println(row, err)
+	case "down":
+		_, err = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
+			CommentID: id,
+			VoterID:   sess.UserID,
+			Value:     -1,
+		})
+	case "remove":
+		_, err = qtx.DeleteCommentVote(r.Context(), store.DeleteCommentVoteParams{
+			CommentID: id,
+			VoterID:   sess.UserID,
+		})
+	default:
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if err != nil {
+		log.Printf("err: update comment vote: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		log.Printf("err: update comment vote: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", postID), http.StatusSeeOther)
 }

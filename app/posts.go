@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/nxrmqlly/district/app/httpx"
 	"github.com/nxrmqlly/district/store"
@@ -86,7 +87,15 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	comments, err := ro.queries.GetCommentsByPost(r.Context(), id)
+	var sessUID *uuid.UUID
+	if sess != nil {
+		sessUID = &sess.UserID
+	}
+
+	comments, err := ro.queries.GetCommentsByPost(r.Context(), store.GetCommentsByPostParams{
+		PostID:  id,
+		VoterID: sessUID,
+	})
 	if err != nil {
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return

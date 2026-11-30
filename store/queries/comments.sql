@@ -116,3 +116,27 @@ SELECT COALESCE(
     (SELECT score FROM comments c WHERE c.id = @comment_id)
 ) AS new_comment_score,
 (SELECT diff FROM delta_calc)::int AS applied_delta;
+
+-- name: DeleteCommentVote :one
+WITH deleted AS (
+    DELETE FROM comment_votes
+    WHERE comment_id = @comment_id
+        AND voter_id = @voter_id
+    RETURNING value
+),
+updated_comment AS (
+    UPDATE comments c
+    SET score = c.score - (SELECT value FROM deleted)
+    WHERE c.id = @comment_id
+        AND EXISTS (SELECT 1 FROM deleted)
+    RETURNING c.author_id, c.score
+)
+SELECT
+    COALESCE(
+        (SELECT score FROM updated_comment),
+        (SELECT score FROM comments c WHERE c.id = @comment_id)
+    ) AS new_comment_score,
+    COALESCE(
+        (SELECT -value FROM deleted),
+        0
+    )::INT AS applied_delta;

@@ -94,11 +94,6 @@ updated_post AS (
     WHERE id = @post_id AND (SELECT diff FROM delta_calc) != 0
     RETURNING author_id, score
 )
--- updated_user AS (
---     UPDATE users
---     SET karma = karma + (SELECT diff FROM delta_calc)
---     WHERE id = (SELECT author_id FROM updated_post)
--- )
 SELECT COALESCE(
     (SELECT score FROM updated_post),
     (SELECT score FROM posts p WHERE p.id = @post_id)

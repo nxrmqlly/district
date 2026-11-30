@@ -169,6 +169,21 @@
                 & > button {
                     text-decoration: none; !important
                 }
+                & > button[value="remove"] {
+                    color: var(--primary)
+
+                    &.voted-up {
+                        color: var(--primary);
+                    }
+                    &.voted-dn {
+                        color: var(--error);
+                    }
+                }
+                & > .vote-score {
+                    display: inline-block;
+                    text-align: center;
+                    min-width: 0.8rem;
+                }
             }
         }
 

@@ -7,14 +7,13 @@
         {{ if .Session }}
         <form
             class="comment-vote-form inline-form meta-form"
+            method="post"
             action="/comments/{{ .ID }}/vote"
         >
-            <button type="submit" name="action" value="up">&#9651;</button>
-            {{ .Score }}
-            <button type="submit" name="action" value="down">&#9661;</button>
+            {{ template "vote_control" . }}
         </form>
         | {{ end }}
-        
+
         <span>
             {{ if not .DeletedAt }}
                 <a
@@ -36,7 +35,7 @@
 
         {{ if eq .Session.UserID .AuthorID }} |
         <a class="meta-form" href="/comments/{{ .ID }}/edit">edit</a>
-        
+
         |
         <form
             class="inline-form meta-form"
@@ -46,7 +45,7 @@
             <button type="submit">delete</button>
         </form>
         {{ end }} |
-        
+
         <button
             class="comment-reply-toggle"
             @click="replyOpen = !replyOpen"

@@ -56,6 +56,48 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 	return i, err
 }
 
+const deleteCommentVote = `-- name: DeleteCommentVote :one
+WITH deleted AS (
+    DELETE FROM comment_votes
+    WHERE comment_id = $1
+        AND voter_id = $2
+    RETURNING value
+),
+updated_comment AS (
+    UPDATE comments c
+    SET score = c.score - (SELECT value FROM deleted)
+    WHERE c.id = $1
+        AND EXISTS (SELECT 1 FROM deleted)
+    RETURNING c.author_id, c.score
+)
+SELECT
+    COALESCE(
+        (SELECT score FROM updated_comment),
+        (SELECT score FROM comments c WHERE c.id = $1)
+    ) AS new_comment_score,
+    COALESCE(
+        (SELECT -value FROM deleted),
+        0
+    )::INT AS applied_delta
+`
+
+type DeleteCommentVoteParams struct {
+	CommentID int64
+	VoterID   uuid.UUID
+}
+
+type DeleteCommentVoteRow struct {
+	NewCommentScore interface{}
+	AppliedDelta    int32
+}
+
+func (q *Queries) DeleteCommentVote(ctx context.Context, arg DeleteCommentVoteParams) (DeleteCommentVoteRow, error) {
+	row := q.db.QueryRow(ctx, deleteCommentVote, arg.CommentID, arg.VoterID)
+	var i DeleteCommentVoteRow
+	err := row.Scan(&i.NewCommentScore, &i.AppliedDelta)
+	return i, err
+}
+
 const editComment = `-- name: EditComment :one
 UPDATE comments
     SET body = $3,
