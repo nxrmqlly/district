@@ -1,6 +1,6 @@
 {{ define "comment" }}
-<article class="comment" id="comment-{{ .ID }}">
-	<div class="comment-body">
+<article class="comment" id="comment-{{ .ID }}" x-data="{ folded: false }">
+	<div class="comment-body" x-show="!folded">
 		{{ if not .DeletedAt }} {{- .Body -}} {{ else }} [deleted] {{ end }}
 	</div>
 	<div class="comment-meta meta-form" x-data="{ replyOpen: false }">
@@ -67,6 +67,14 @@
 			</button>
 		{{ end }}
 
+		<button
+			type="button"
+			class="comment-fold"
+			@click="folded = !folded"
+			:aria-expanded="(!folded).toString()"
+			x-text="folded ? '[ + ]' : '[ - ]'"
+		></button>
+
 		<form
 			class="new-comment-form comment-reply-form"
 			action="/p/{{ .PostID }}/comment"
@@ -92,7 +100,7 @@
 			</button>
 		</form>
 	</div>
-	<div class="comment-children" id="comment-children-{{ .ID }}">
+	<div class="comment-children" id="comment-children-{{ .ID }}" x-show="!folded">
 		{{ range .Children }} {{ template "comment" . }} {{ end }}
 	</div>
 </article>

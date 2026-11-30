@@ -168,7 +168,6 @@
     .comment {
         padding-top: 0.75rem;
 
-
         & > .comment-meta {
             font-size: 0.75rem;
             color: var(--text-muted);
@@ -183,6 +182,10 @@
                 color: var(--text-muted);
                 text-decoration: underline;
                 cursor: pointer;
+            }
+
+            & .comment-fold {
+                text-decoration: none !important;
             }
         }
 
@@ -210,7 +213,7 @@
             margin: 0;
 
             color: var(--text-muted);
-            text-decoration: none;
+            text-decoration: none !important;
             cursor: pointer;
         }
 
@@ -221,12 +224,12 @@
         & button.voted-dn {
             color: var(--error);
         }
+    }
 
-        & .vote-score {
-            display: inline-block;
-            text-align: center;
-            min-width: 0.6rem;
-        }
+    .vote-score {
+        display: inline-block;
+        text-align: center;
+        min-width: 0.6rem;
     }
 </style>
 {{ end }}
