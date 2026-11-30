@@ -13,8 +13,13 @@ type Config struct {
 	Server       `toml:"server"`
 	Session      `toml:"session"`
 	Registration `toml:"registration"`
+	Workers      `toml:"Workers"`
 
 	Themes *ThemeRegistry `toml:"-"`
+}
+
+type Workers struct {
+	Karma int `toml:"karma"`
 }
 
 type Site struct {
@@ -68,12 +73,12 @@ func MustLoad() {
 	} else {
 		builtin = builtinThemes()
 	}
-	
+
 	tr, err := BuildThemeRegistry("./themes", builtin)
 	if err != nil {
 		panic(fmt.Sprintf("can't process themes: %v", err))
 	}
-	
+
 	if !tr.Exists(cfg.DefaultTheme) {
 		panic(fmt.Sprintf("unknown default theme: %q", cfg.DefaultTheme))
 	}

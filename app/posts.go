@@ -333,49 +333,52 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		vote VoteControlData
-		verr error
+		value int16
+		delta int16
+		verr  error
+		vote  VoteControlData
 	)
 
 	switch action {
 	case "up":
-		var row store.UpsertPostVoteRow
-		row, verr = qtx.UpsertPostVote(r.Context(), store.UpsertPostVoteParams{
-			PostID:  post.ID,
-			VoterID: sess.UserID,
-			Value:   1,
-		})
-		vote = VoteControlData{
-			ItemID:   post.ID,
-			Score:    row.NewPostScore,
-			UserVote: 1,
-		}
+		value = 1
 	case "down":
-		var row store.UpsertPostVoteRow
-		row, verr = qtx.UpsertPostVote(r.Context(), store.UpsertPostVoteParams{
-			PostID:  post.ID,
-			VoterID: sess.UserID,
-			Value:   -1,
-		})
-		vote = VoteControlData{
-			ItemID:   post.ID,
-			Score:    row.NewPostScore,
-			UserVote: -1,
-		}
+		value = -1
 	case "remove":
-		var row store.DeletePostVoteRow
-		row, verr = qtx.DeletePostVote(r.Context(), store.DeletePostVoteParams{
+		value = 0
+	default:
+		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid vote action")
+		return
+	}
+
+	if value == 0 {
+		row, err := qtx.DeletePostVote(r.Context(), store.DeletePostVoteParams{
 			PostID:  post.ID,
 			VoterID: sess.UserID,
 		})
-		vote = VoteControlData{
-			ItemID:   post.ID,
-			Score:    row.NewPostScore,
-			UserVote: 0,
+		verr = err
+		if verr == nil {
+			delta = row.AppliedDelta
+			vote = VoteControlData{
+				ItemID: post.ID,
+				Score:  row.NewPostScore,
+			}
 		}
-	default:
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
-		return
+	} else {
+		row, err := qtx.UpsertPostVote(r.Context(), store.UpsertPostVoteParams{
+			PostID:  post.ID,
+			VoterID: sess.UserID,
+			Value:   value,
+		})
+		verr = err
+		if verr == nil {
+			delta = row.AppliedDelta
+			vote = VoteControlData{
+				ItemID:   post.ID,
+				Score:    row.NewPostScore,
+				UserVote: value,
+			}
+		}
 	}
 
 	if verr != nil {
@@ -384,6 +387,16 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if delta != 0 {
+		if _, err := qtx.CreateKarmaEvent(r.Context(), store.CreateKarmaEventParams{
+			UserID: post.AuthorID,
+			Delta:  delta,
+		}); err != nil {
+			log.Printf("err: create karma event: %v", err)
+			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+	}
 	if err := tx.Commit(r.Context()); err != nil {
 		log.Printf("err: update post vote: %v", err)
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")

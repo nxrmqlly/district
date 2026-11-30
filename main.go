@@ -38,6 +38,9 @@ func main() {
 		log.Fatal(err)
 	}
 
+	kw := app.NewKarmaWorker(pool)
+	kw.SpawnAll(ctx)
+
 	srv := http.Server{
 		Addr:    config.Get().Server.Address,
 		Handler: router,

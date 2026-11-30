@@ -15,3 +15,6 @@ lifetime = "720h" # 30 days
 enabled = true
 require_email_verify = false
 invite_only = false
+
+[workers]
+karma = 2

@@ -29,6 +29,14 @@ type CommentVote struct {
 	CreatedAt time.Time
 }
 
+type KarmaEvent struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Delta       int16
+	CreatedAt   time.Time
+	ProcessedAt *time.Time
+}
+
 type Post struct {
 	ID        int64
 	AuthorID  uuid.UUID
