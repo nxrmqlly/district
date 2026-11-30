@@ -1,12 +1,12 @@
 {{ define "layout" }}
 <!doctype html>
 <html lang="en" data-theme="{{ .Site.DefaultTheme }}">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>
-            {{ if .Title }} {{- .Title }} | {{ end -}} {{ .Site.Name }}
-        </title>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>
+			{{ if .Title }} {{- .Title }} | {{ end -}} {{ .Site.Name }}
+		</title>
         <script>
             (() => {
                 const saved = localStorage.getItem("theme");
@@ -16,15 +16,15 @@
             })();
         </script>
 
-        <link rel="stylesheet" href="/static/global.css" />
-        {{ if not .Site.ExcludeBuiltinThemes }}
-            <link rel="stylesheet" href="/static/themes.builtin.css" />
-        {{ end }}
-        {{ range .Themes }}
-            {{ if .CSS }}
-                <link rel="stylesheet" href="{{ .CSS }}" />
-            {{ end }}
-        {{ end }}
+		<link rel="stylesheet" href="/static/global.css" />
+		{{ if not .Site.ExcludeBuiltinThemes }}
+			<link rel="stylesheet" href="/static/themes.builtin.css" />
+		{{ end }}
+		{{ range .Themes }}
+			{{ if .CSS }}
+				<link rel="stylesheet" href="{{ .CSS }}" />
+			{{ end }}
+		{{ end }}
         <script
             src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.js"
             integrity="sha384-gmJEF2eAKY4e+FDN+qtKIivWyb6ANwDB7JUdUybKgQspPKyEX/pIRZG/0uaRoW2C"
@@ -35,12 +35,12 @@
             src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"
         ></script>
         <script src="/static/js/app.js" defer></script>
-    </head>
-    <body>
-        {{ template "header" . }}
-        <div class="content">{{ render .Page . }}</div>
-        {{ template "footer" }}
-    </body>
+	</head>
+	<body>
+		{{ template "header" . }}
+		<div class="content">{{ render .Page . }}</div>
+		{{ template "footer" }}
+	</body>
 </html>
 
 {{ end }}

@@ -1,36 +1,36 @@
 {{ define "edit" }}
 
 <main class="submit-main">
-    <form method="post" class="writing-form" action="/p/{{ .Data.ID }}/edit">
-        <h2 class="make-post-title">edit post</h2>
-        {{ if .Data.Error }}
-        <p class="form-error">{{ .Data.Error }}</p>
-        {{ end }}
-        <span id="title-parent">
-            <label for="title">title</label>
-            <input
-                type="text"
-                id="title"
-                name="title"
-                placeholder="The metric system sucks"
-                minlength="1"
-                value="{{ .Data.Title }}"
-                required
-            />
-        </span>
-        <textarea
-            id="body"
-            class="body-textarea"
-            name="body"
-            type="textarea"
-            placeholder="Use bananas for scale."
-            required
-        >
-            {{- .Data.Body -}}
-        </textarea>
-        <button class="submit-btn" type="submit">save edit</button>
-        <a class="cancel-go-back" href="/p/{{ .Data.ID }}">cancel and go back</a>
-    </form>
+	<form method="post" class="writing-form" action="/p/{{ .Data.ID }}/edit">
+		<h2 class="make-post-title">edit post</h2>
+		{{ if .Data.Error }}
+			<p class="form-error">{{ .Data.Error }}</p>
+		{{ end }}
+		<span id="title-parent">
+			<label for="title">title</label>
+			<input
+				type="text"
+				id="title"
+				name="title"
+				placeholder="The metric system sucks"
+				minlength="1"
+				value="{{ .Data.Title }}"
+				required
+			/>
+		</span>
+		<textarea
+			id="body"
+			class="body-textarea"
+			name="body"
+			type="textarea"
+			placeholder="Use bananas for scale."
+			required
+		>
+			{{- .Data.Body -}}
+		</textarea>
+		<button class="submit-btn" type="submit">save edit</button>
+		<a class="cancel-go-back" href="/p/{{ .Data.ID }}">cancel and go back</a>
+	</form>
 </main>
 
 {{ end }}

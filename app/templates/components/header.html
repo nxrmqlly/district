@@ -1,32 +1,32 @@
 {{ define "header" }}
 
 <header>
-    <a class="header-site-title" href="/">
-        <h1>
-            {{ .Site.Name }}
-        </h1>
-    </a>
+	<a class="header-site-title" href="/">
+		<h1>
+			{{ .Site.Name }}
+		</h1>
+	</a>
 
-    <nav class="top-nav">
-        <div class="links">
-            <a href="/">home</a> | <a href="/submit">write</a>
-        </div>
-        <div class="user-details">
-            {{ if .Session }}
-                <a href="/u/{{ .Session.Username }}">
-                    {{- .Session.Username -}}
-                </a> |
-                <a href="/settings">
-                    {{- "settings" -}}
-                </a> |
-                <form action="/logout" method="post">
-                    <button type="submit">logout</button>
-                </form>
-            {{ else }}
-            <a href="/login">login</a>
-            {{ end }}
-        </div>
-    </nav>
+	<nav class="top-nav">
+		<div class="links">
+			<a href="/">home</a> | <a href="/submit">write</a>
+		</div>
+		<div class="user-details">
+			{{ if .Session }}
+				<a href="/u/{{ .Session.Username }}">
+					{{- .Session.Username -}}
+				</a> |
+				<a href="/settings">
+					{{- "settings" -}}
+				</a> |
+				<form action="/logout" method="post">
+					<button type="submit">logout</button>
+				</form>
+			{{ else }}
+				<a href="/login">login</a>
+			{{ end }}
+		</div>
+	</nav>
 </header>
 
 <style>

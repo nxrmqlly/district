@@ -1,98 +1,99 @@
 {{ define "comment" }}
 <article class="comment" id="comment-{{ .ID }}">
-    <div class="comment-body">
-        {{ if not .DeletedAt }} {{- .Body -}} {{ else }} [deleted] {{ end }}
-    </div>
-    <div class="comment-meta meta-form" x-data="{ replyOpen: false }">
-        {{ if .Session }}
+	<div class="comment-body">
+		{{ if not .DeletedAt }} {{- .Body -}} {{ else }} [deleted] {{ end }}
+	</div>
+	<div class="comment-meta meta-form" x-data="{ replyOpen: false }">
+		{{ if .Session }}
 
-        {{ if and (ne .Session.UserID .AuthorID) (not .DeletedAt) }}
-            <form
-                class="comment-vote-form inline-form meta-form"
-                method="post"
-                action="/comments/{{ .ID }}/vote"
-                hx-post="/comments/{{ .ID }}/vote"
-                hx-target="#comment-vote-{{ .ID }}"
-                hx-swap="innerHTML"
-            >
-                <div id="comment-vote-{{ .ID }}">
-                    {{ template "vote_control" . }}
-                </div>
-            </form>
-        {{ else }}
-            {{ template "vote_score" .Score }}
-        {{ end }}
+			{{ if and (ne .Session.UserID .AuthorID) (not .DeletedAt) }}
+				<form
+					class="comment-vote-form inline-form meta-form"
+					method="post"
+					action="/comments/{{ .ID }}/vote"
+					hx-post="/comments/{{ .ID }}/vote"
+					hx-target="#comment-vote-{{ .ID }}"
+					hx-swap="innerHTML"
+				>
+					<div id="comment-vote-{{ .ID }}">
+						{{ template "vote_control" . }}
+					</div>
+				</form>
+			{{ else }}
+				{{ template "vote_score" .Score }}
+			{{ end }}
 
-        | {{ end }}
+			| 
+		{{ end }}
 
-        <span>
-            {{ if not .DeletedAt }}
-                <a
-                    class="meta-form"
-                    href="/u/{{ .AuthorUsername }}"
-                >
-                    {{- .AuthorUsername -}}
-                </a>
-            {{ else }}
-                [deleted]
-            {{ end }}
-        </span>
+		<span>
+			{{ if not .DeletedAt }}
+				<a
+					class="meta-form"
+					href="/u/{{ .AuthorUsername }}"
+				>
+					{{- .AuthorUsername -}}
+				</a>
+			{{ else }}
+				[deleted]
+			{{ end }}
+		</span>
 
-        | <span>{{ timeago .CreatedAt }}</span>
+		| <span>{{ timeago .CreatedAt }}</span>
 
-        {{ if .EditedAt }} | (edited) {{ end }}
+		{{ if .EditedAt }} | (edited) {{ end }}
 
-        {{ if and (not .DeletedAt) (.Session) }}
+		{{ if and (not .DeletedAt) (.Session) }}
 
-        {{ if eq .Session.UserID .AuthorID }} |
-        <a class="meta-form" href="/comments/{{ .ID }}/edit">edit</a>
+			{{ if eq .Session.UserID .AuthorID }} |
+				<a class="meta-form" href="/comments/{{ .ID }}/edit">edit</a>
 
-        |
-        <form
-            class="inline-form meta-form"
-            action="/comments/{{ .ID }}/delete"
-            method="post"
-        >
-            <button type="submit">delete</button>
-        </form>
-        {{ end }} |
+				|
+				<form
+					class="inline-form meta-form"
+					action="/comments/{{ .ID }}/delete"
+					method="post"
+				>
+					<button type="submit">delete</button>
+				</form>
+			{{ end }} |
 
-        <button
-            class="comment-reply-toggle"
-            @click="replyOpen = !replyOpen"
-            x-text="replyOpen ? 'cancel' : 'reply'"
-        >
-            reply
-        </button>
-        {{ end }}
+			<button
+				class="comment-reply-toggle"
+				@click="replyOpen = !replyOpen"
+				x-text="replyOpen ? 'cancel' : 'reply'"
+			>
+				reply
+			</button>
+		{{ end }}
 
-        <form
-            class="new-comment-form comment-reply-form"
-            action="/p/{{ .PostID }}/comment"
-            method="post"
-            hx-post="/p/{{ .PostID }}/comment"
-            hx-target="#comment-children-{{ .ID }}"
-            hx-swap="beforeend"
-            x-show="replyOpen"
-        >
-            <input type="hidden" name="parent_id" value="{{ .ID }}" />
-            <textarea
-                name="body"
-                id="body"
-                placeholder="write a reply..."
-            ></textarea>
-            <!-- @click to close form after comment -->
-            <button
-                class="comment-reply-submit"
-                type="submit"
-                @click="replyOpen = false"
-            >
-                reply
-            </button>
-        </form>
-    </div>
-    <div class="comment-children" id="comment-children-{{ .ID }}">
-        {{ range .Children }} {{ template "comment" . }} {{ end }}
-    </div>
+		<form
+			class="new-comment-form comment-reply-form"
+			action="/p/{{ .PostID }}/comment"
+			method="post"
+			hx-post="/p/{{ .PostID }}/comment"
+			hx-target="#comment-children-{{ .ID }}"
+			hx-swap="beforeend"
+			x-show="replyOpen"
+		>
+			<input type="hidden" name="parent_id" value="{{ .ID }}" />
+			<textarea
+				name="body"
+				id="body"
+				placeholder="write a reply..."
+			></textarea>
+			<!-- @click to close form after comment -->
+			<button
+				class="comment-reply-submit"
+				type="submit"
+				@click="replyOpen = false"
+			>
+				reply
+			</button>
+		</form>
+	</div>
+	<div class="comment-children" id="comment-children-{{ .ID }}">
+		{{ range .Children }} {{ template "comment" . }} {{ end }}
+	</div>
 </article>
 {{ end }}

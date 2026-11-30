@@ -1,17 +1,17 @@
 {{ define "vote_control" }}
 <button
-    type="submit"
-    name="action"
-    value="{{ if eq .UserVote 1 }}remove{{ else }}up{{ end }}"
-    class="{{ if eq .UserVote 1 }}voted voted-up{{ end }}"
-    aria-label="{{ if eq .UserVote 1 }}Remove upvote{{ else }}Upvote{{ end }}"
+	type="submit"
+	name="action"
+	value="{{ if eq .UserVote 1 }}remove{{ else }}up{{ end }}"
+	class="{{ if eq .UserVote 1 }}voted voted-up{{ end }}"
+	aria-label="{{ if eq .UserVote 1 }}Remove upvote{{ else }}Upvote{{ end }}"
 >&#9650</button>
 {{ template "vote_score" .Score }}
 <button
-    type="submit"
-    name="action"
-    value="{{ if eq .UserVote -1 }}remove{{ else }}down{{ end }}"
-    class="{{ if eq .UserVote -1 }}voted voted-dn{{ end }}"
-    aria-label="{{ if eq .UserVote -1 }}Remove downvote{{ else }}Downvote{{ end }}"
+	type="submit"
+	name="action"
+	value="{{ if eq .UserVote -1 }}remove{{ else }}down{{ end }}"
+	class="{{ if eq .UserVote -1 }}voted voted-dn{{ end }}"
+	aria-label="{{ if eq .UserVote -1 }}Remove downvote{{ else }}Downvote{{ end }}"
 >&#9660;</button>
 {{ end }}

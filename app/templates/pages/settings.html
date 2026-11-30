@@ -1,53 +1,53 @@
 {{ define "settings" }}
 <main class="settings-page">
-    <header class="settings-header">
-        <div class="settings-title">
-            <h2>user settings</h2>
-        </div>
-        <div class="settings-meta">
-            hello {{ .Session.Username }}, edit your user settings here.
-        </div>
-    </header>
+	<header class="settings-header">
+		<div class="settings-title">
+			<h2>user settings</h2>
+		</div>
+		<div class="settings-meta">
+			hello {{ .Session.Username }}, edit your user settings here.
+		</div>
+	</header>
 
-    <div class="options-container">
-        <section id="_settings-theme">
-            <h3>theme</h3>
-            <form class="settings-form auth-form" action="/settings/theme" method="POST">
-                <noscript>
-                    changing themes locally requires javascript to be enabled!
-                </noscript>
-                <p>
-                    use the selector to change theme (saved locally on this device)
-                </p>
-                <span class="details-parent">
-                    <label for="theme-select">site theme:</label>
-                    <select name="themes" id="theme-select">
-                    {{ range .Themes }}
-                        <option value="{{ .ID }}">{{ .Name }}</option>
-                    {{ end}}
-                    </select>
-                </span>
-            </form>
-        </section>
+	<div class="options-container">
+		<section id="_settings-theme">
+			<h3>theme</h3>
+			<form class="settings-form auth-form" action="/settings/theme" method="POST">
+				<noscript>
+					changing themes locally requires javascript to be enabled!
+				</noscript>
+				<p>
+					use the selector to change theme (saved locally on this device)
+				</p>
+				<span class="details-parent">
+					<label for="theme-select">site theme:</label>
+					<select name="themes" id="theme-select">
+						{{ range .Themes }}
+							<option value="{{ .ID }}">{{ .Name }}</option>
+						{{ end }}
+					</select>
+				</span>
+			</form>
+		</section>
 
-        <section id="security">
-            <h3>change email</h3>
-            <p>current email: {{ .Data.UserEmail }}</p>
-            <form class="auth-form" action="/settings/email" method="post">
-                <span class="details-parent">
-                    <label for="email">new email</label>
-                    <input id="email" name="email" type="email" required>
-                    <label for="email-password">password</label>
-                    <input id="email-password" name="password" type="password" required>
-                </span>
-                <button class="submit-btn" type="submit">change my email</button>
-            </form>
-        </section>
+		<section id="security">
+			<h3>change email</h3>
+			<p>current email: {{ .Data.UserEmail }}</p>
+			<form class="auth-form" action="/settings/email" method="post">
+				<span class="details-parent">
+					<label for="email">new email</label>
+					<input id="email" name="email" type="email" required>
+					<label for="email-password">password</label>
+					<input id="email-password" name="password" type="password" required>
+				</span>
+				<button class="submit-btn" type="submit">change my email</button>
+			</form>
+		</section>
 
-        <section id="danger-zone">
-            <h3>danger zone</h3>
-        </section>
-    </div>
+		<section id="danger-zone">
+			<h3>danger zone</h3>
+		</section>
+	</div>
 </main>
 
 <style>
