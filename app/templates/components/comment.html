@@ -5,13 +5,24 @@
     </div>
     <div class="comment-meta meta-form" x-data="{ replyOpen: false }">
         {{ if .Session }}
-        <form
-            class="comment-vote-form inline-form meta-form"
-            method="post"
-            action="/comments/{{ .ID }}/vote"
-        >
-            {{ template "vote_control" . }}
-        </form>
+
+        {{ if and (ne .Session.UserID .AuthorID) (not .DeletedAt) }}
+            <form
+                class="comment-vote-form inline-form meta-form"
+                method="post"
+                action="/comments/{{ .ID }}/vote"
+                hx-post="/comments/{{ .ID }}/vote"
+                hx-target="#comment-vote-{{ .ID }}"
+                hx-swap="innerHTML"
+            >
+                <div id="comment-vote-{{ .ID }}">
+                    {{ template "vote_control" . }}
+                </div>
+            </form>
+        {{ else }}
+            {{ template "vote_score" .Score }}
+        {{ end }}
+
         | {{ end }}
 
         <span>

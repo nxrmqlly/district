@@ -137,7 +137,7 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// if javascript is off or bot-user, redirect them
-	http.Redirect(w, r, fmt.Sprintf("/p/%d", postID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/p/%d#comment-%d", postID, c.ID), http.StatusSeeOther)
 }
 
 type CommentTree struct {
@@ -211,7 +211,7 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 }
 
 type CommentEditPageData struct {
-	store.GetCommentForEditRow
+	store.GetCommentRow
 	Error string
 }
 
@@ -224,7 +224,7 @@ func (ro *Router) handleCommentEditView(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	c, err := ro.queries.GetCommentForEdit(r.Context(), id)
+	c, err := ro.queries.GetComment(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -264,7 +264,7 @@ func (ro *Router) handleCommentEdit(w http.ResponseWriter, r *http.Request) {
 	body := strings.TrimSpace(r.FormValue("body"))
 
 	if body == "" {
-		c, err := ro.queries.GetCommentForEdit(r.Context(), id)
+		c, err := ro.queries.GetComment(r.Context(), id)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				http.NotFound(w, r)
@@ -281,8 +281,8 @@ func (ro *Router) handleCommentEdit(w http.ResponseWriter, r *http.Request) {
 		}
 
 		ro.RenderPage(w, r, "comment_edit", "edit comment", CommentEditPageData{
-			GetCommentForEditRow: c,
-			Error:                "body is required",
+			GetCommentRow: c,
+			Error:         "body is required",
 		})
 		return
 	}
@@ -314,7 +314,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	postID, err := ro.queries.GetCommentPostID(r.Context(), id)
+	comment, err := ro.queries.GetComment(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -333,7 +333,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 
 	qtx := ro.queries.WithTx(tx)
-	_, err = qtx.LockPost(r.Context(), postID)
+	_, err = qtx.LockPost(r.Context(), comment.PostID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -346,7 +346,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 
 	row, err := qtx.LockComment(r.Context(), store.LockCommentParams{
 		ID:     id,
-		PostID: postID,
+		PostID: comment.PostID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -393,7 +393,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, fmt.Sprintf("/p/%d", postID), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", comment.PostID), http.StatusSeeOther)
 }
 
 func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
@@ -406,7 +406,7 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	postID, err := ro.queries.GetCommentPostID(r.Context(), id)
+	comment, err := ro.queries.GetComment(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -419,6 +419,7 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 
 	if err := r.ParseForm(); err != nil {
 		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		return
 	}
 
 	action := r.FormValue("action")
@@ -433,7 +434,7 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 
 	_, err = qtx.LockComment(r.Context(), store.LockCommentParams{
 		ID:     id,
-		PostID: postID,
+		PostID: comment.PostID,
 	})
 
 	if err != nil {
@@ -446,14 +447,14 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+
 	switch action {
 	case "up":
-		row, err := qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
+		_, err = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
 			CommentID: id,
 			VoterID:   sess.UserID,
 			Value:     1,
 		})
-		fmt.Println(row, err)
 	case "down":
 		_, err = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
 			CommentID: id,
@@ -482,5 +483,21 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, fmt.Sprintf("/p/%d", postID), http.StatusSeeOther)
+	if r.Header.Get("HX-Request") == "true" {
+		// render fragment if htmx wants to do its replacing
+		vote, err := ro.queries.GetCommentScoreVote(r.Context(), store.GetCommentScoreVoteParams{
+			CommentID: comment.ID,
+			VoterID:   sess.UserID,
+		})
+		if err != nil {
+			log.Printf("err: get comment new score vote: %v", err)
+			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+
+		ro.RenderFragment(w, r, "vote_control", vote)
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/p/%d#comment-%d", comment.PostID, id), http.StatusSeeOther)
 }

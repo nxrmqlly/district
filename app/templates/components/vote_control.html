@@ -6,9 +6,7 @@
     class="{{ if eq .UserVote 1 }}voted voted-up{{ end }}"
     aria-label="{{ if eq .UserVote 1 }}Remove upvote{{ else }}Upvote{{ end }}"
 >&#9650</button>
-
-<span class="vote-score">{{ .Score }}</span>
-
+{{ template "vote_score" .Score }}
 <button
     type="submit"
     name="action"

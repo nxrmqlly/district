@@ -131,7 +131,7 @@ func (q *Queries) EditComment(ctx context.Context, arg EditCommentParams) (Comme
 	return i, err
 }
 
-const getCommentForEdit = `-- name: GetCommentForEdit :one
+const getComment = `-- name: GetComment :one
 SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score, u.username as author_username
 FROM comments c
 LEFT JOIN users u ON u.id = c.author_id
@@ -139,7 +139,7 @@ WHERE c.id = $1
     AND c.deleted_at IS NULL
 `
 
-type GetCommentForEditRow struct {
+type GetCommentRow struct {
 	ID             int64
 	PostID         int64
 	ParentID       *int64
@@ -152,9 +152,9 @@ type GetCommentForEditRow struct {
 	AuthorUsername *string
 }
 
-func (q *Queries) GetCommentForEdit(ctx context.Context, id int64) (GetCommentForEditRow, error) {
-	row := q.db.QueryRow(ctx, getCommentForEdit, id)
-	var i GetCommentForEditRow
+func (q *Queries) GetComment(ctx context.Context, id int64) (GetCommentRow, error) {
+	row := q.db.QueryRow(ctx, getComment, id)
+	var i GetCommentRow
 	err := row.Scan(
 		&i.ID,
 		&i.PostID,
@@ -170,15 +170,31 @@ func (q *Queries) GetCommentForEdit(ctx context.Context, id int64) (GetCommentFo
 	return i, err
 }
 
-const getCommentPostID = `-- name: GetCommentPostID :one
-SELECT post_id FROM comments WHERE id = $1
+const getCommentScoreVote = `-- name: GetCommentScoreVote :one
+SELECT c.id, c.score, COALESCE(cv.value, 0)::SMALLINT AS user_vote
+FROM comments c
+LEFT JOIN comment_votes cv
+    ON cv.comment_id = c.id
+    AND cv.voter_id = $1
+WHERE c.id = $2
 `
 
-func (q *Queries) GetCommentPostID(ctx context.Context, id int64) (int64, error) {
-	row := q.db.QueryRow(ctx, getCommentPostID, id)
-	var post_id int64
-	err := row.Scan(&post_id)
-	return post_id, err
+type GetCommentScoreVoteParams struct {
+	VoterID   uuid.UUID
+	CommentID int64
+}
+
+type GetCommentScoreVoteRow struct {
+	ID       int64
+	Score    int64
+	UserVote int16
+}
+
+func (q *Queries) GetCommentScoreVote(ctx context.Context, arg GetCommentScoreVoteParams) (GetCommentScoreVoteRow, error) {
+	row := q.db.QueryRow(ctx, getCommentScoreVote, arg.VoterID, arg.CommentID)
+	var i GetCommentScoreVoteRow
+	err := row.Scan(&i.ID, &i.Score, &i.UserVote)
+	return i, err
 }
 
 const getCommentsByPost = `-- name: GetCommentsByPost :many

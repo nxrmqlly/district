@@ -1,76 +1,75 @@
 {{ define "post" }}
 <main class="post-page">
-    <article class="post">
-        <header class="post-header">
-            <div class="post-title">
-                <h2>{{ if not .Data.DeletedAt }} {{- .Data.Title -}} {{ else }} [deleted] {{end}} <span>[#{{ .Data.ID }}]</span></h2>
-            </div>
-            <div class="post-meta">
-                <span>
-                    {{ if not .Data.DeletedAt }}
-                        <a class="post-meta-link" href="/u/{{ .Data.AuthorUsername }}">
-                            {{- .Data.AuthorUsername -}}
-                        </a>
-                    {{ else }}
-                        [deleted]
-                    {{ end }}
+	<article class="post">
+		<header class="post-header">
+			<div class="post-title">
+				<h2>{{ if not .Data.DeletedAt }} {{- .Data.Title -}} {{ else }} [deleted] {{ end }} <span>[#{{ .Data.ID }}]</span></h2>
+			</div>
+			<div class="post-meta">
+				<span>
+					{{ if not .Data.DeletedAt }}
+						<a class="post-meta-link" href="/u/{{ .Data.AuthorUsername }}">
+							{{- .Data.AuthorUsername -}}
+						</a>
+					{{ else }}
+						[deleted]
+					{{ end }}
 
-                <span>
-                    | {{ timeago .Data.CreatedAt }}
-                </span>
-                <span>
-                    {{ if .Data.EditedAt }} | (edited) {{ end }}
-                </span>
-                <span>
-                    {{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }}
-                        | <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
-                        | <form
-                            class="inline-form meta-form"
-                            action="/p/{{ .Data.ID }}/delete"
-                            method="post">
-                            <button type="submit">delete</button>
-                        </form>
-                    {{ end }}
-                </span>
-            </div>
-        </header>
-        <div class="post-body">{{ if .Data.Body }} {{- .Data.Body -}} {{ else }} [deleted] {{end}}</div>
-    </article>
+					<span>
+						| {{ timeago .Data.CreatedAt }}
+					</span>
+					<span>
+						{{ if .Data.EditedAt }} | (edited) {{ end }}
+					</span>
+					<span>
+						{{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }}
+							| <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
+							| <form
+								class="inline-form meta-form"
+								action="/p/{{ .Data.ID }}/delete"
+								method="post">
+								<button type="submit">delete</button>
+							</form>
+						{{ end }}
+					</span>
+				</div>
+			</header>
+			<div class="post-body">{{ if .Data.Body }} {{- .Data.Body -}} {{ else }} [deleted] {{ end }}</div>
+		</article>
 
-    {{ if .Session }}
-    <form
-        class="new-comment-form"
-        method="post"
-        action="/p/{{ .Data.ID }}/comment"
-        method="post"
-        hx-post="/p/{{ .Data.ID }}/comment"
-        hx-on::after-request="if(event.detail.successful) this.reset()"
-        hx-target="#comments-inner-{{ .Data.ID }}"
-        hx-swap="afterbegin"
-    >
-        <input type="hidden" name="parent_id" value="" />
-        <textarea
-            minlength="1"
-            name="body"
-            id="comment_body"
-            placeholder="write a comment..."
-            required
-        >
-        {{- "" -}}
-        </textarea>
-        <button type="submit">comment</button>
-    </form>
-    {{ else }}
-    <p><a class="subtle-link" href="/login">log in</a> to leave a comment</p>
-    {{ end }}
+		{{ if .Session }}
+			<form
+				class="new-comment-form"
+				method="post"
+				action="/p/{{ .Data.ID }}/comment"
+				hx-post="/p/{{ .Data.ID }}/comment"
+				hx-on::after-request="if(event.detail.successful) this.reset()"
+				hx-target="#comments-inner-{{ .Data.ID }}"
+				hx-swap="afterbegin"
+			>
+				<input type="hidden" name="parent_id" value="" />
+				<textarea
+					minlength="1"
+					name="body"
+					id="comment_body"
+					placeholder="write a comment..."
+					required
+				>
+					{{- "" -}}
+				</textarea>
+				<button type="submit">comment</button>
+			</form>
+		{{ else }}
+			<p><a class="subtle-link" href="/login">log in</a> to leave a comment</p>
+		{{ end }}
 
-    <section class="comments">
-        <h3>discussion</h3>
-        <div class="comments-inner" id="comments-inner-{{ .Data.ID }}">
-            {{ range .Data.Comments }} {{ template "comment" . }} {{ end }}
-        </div>
-    </section>
-</main>
+		<section class="comments">
+			<h3>discussion</h3>
+			<div class="comments-inner" id="comments-inner-{{ .Data.ID }}">
+				{{ range .Data.Comments }} {{ template "comment" . }} {{ end }}
+			</div>
+		</section>
+	</main>
 
 <style>
     .post-page {
@@ -154,7 +153,7 @@
             color: var(--text-muted);
             padding-top: 0.4rem;
 
-            & > button {
+            & button {
                 padding: 0;
                 border: 0;
                 background-color: transparent;
@@ -166,23 +165,24 @@
             }
 
             & > .comment-vote-form {
-                & > button {
-                    text-decoration: none; !important
+                display: inline-flex;
+                
+                & button {
+                    text-decoration: none !important;
                 }
-                & > button[value="remove"] {
-                    color: var(--primary)
 
-                    &.voted-up {
-                        color: var(--primary);
-                    }
-                    &.voted-dn {
-                        color: var(--error);
-                    }
+                & button.voted-up {
+                    color: var(--primary);
                 }
-                & > .vote-score {
+
+                & button.voted-dn {
+                    color: var(--error);
+                }
+
+                & .vote-score {
                     display: inline-block;
                     text-align: center;
-                    min-width: 0.8rem;
+                    min-width: 0.6rem;
                 }
             }
         }

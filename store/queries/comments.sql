@@ -34,7 +34,7 @@ WHERE id = $1
     AND deleted_at IS NULL
 RETURNING *;
 
--- name: GetCommentForEdit :one
+-- name: GetComment :one
 SELECT c.*, u.username as author_username
 FROM comments c
 LEFT JOIN users u ON u.id = c.author_id
@@ -67,9 +67,6 @@ WHERE id = $1
   AND post_id = $2
   AND deleted_at IS NULL
 FOR UPDATE;
-
--- name: GetCommentPostID :one
-SELECT post_id FROM comments WHERE id = $1;
 
 -- name: UpsertCommentVote :one
 WITH target_comment AS (
@@ -140,3 +137,11 @@ SELECT
         (SELECT -value FROM deleted),
         0
     )::INT AS applied_delta;
+
+-- name: GetCommentScoreVote :one
+SELECT c.id, c.score, COALESCE(cv.value, 0)::SMALLINT AS user_vote
+FROM comments c
+LEFT JOIN comment_votes cv
+    ON cv.comment_id = c.id
+    AND cv.voter_id = @voter_id
+WHERE c.id = @comment_id;
