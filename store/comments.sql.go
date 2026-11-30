@@ -74,11 +74,11 @@ SELECT
     COALESCE(
         (SELECT score FROM updated_comment),
         (SELECT score FROM comments c WHERE c.id = $1)
-    ) AS new_comment_score,
+    )::BIGINT AS new_comment_score,
     COALESCE(
         (SELECT -value FROM deleted),
         0
-    )::INT AS applied_delta
+    )::SMALLINT AS applied_delta
 `
 
 type DeleteCommentVoteParams struct {
@@ -87,8 +87,8 @@ type DeleteCommentVoteParams struct {
 }
 
 type DeleteCommentVoteRow struct {
-	NewCommentScore interface{}
-	AppliedDelta    int32
+	NewCommentScore int64
+	AppliedDelta    int16
 }
 
 func (q *Queries) DeleteCommentVote(ctx context.Context, arg DeleteCommentVoteParams) (DeleteCommentVoteRow, error) {
@@ -170,33 +170,6 @@ func (q *Queries) GetComment(ctx context.Context, id int64) (GetCommentRow, erro
 	return i, err
 }
 
-const getCommentScoreVote = `-- name: GetCommentScoreVote :one
-SELECT c.id, c.score, COALESCE(cv.value, 0)::SMALLINT AS user_vote
-FROM comments c
-LEFT JOIN comment_votes cv
-    ON cv.comment_id = c.id
-    AND cv.voter_id = $1
-WHERE c.id = $2
-`
-
-type GetCommentScoreVoteParams struct {
-	VoterID   uuid.UUID
-	CommentID int64
-}
-
-type GetCommentScoreVoteRow struct {
-	ID       int64
-	Score    int64
-	UserVote int16
-}
-
-func (q *Queries) GetCommentScoreVote(ctx context.Context, arg GetCommentScoreVoteParams) (GetCommentScoreVoteRow, error) {
-	row := q.db.QueryRow(ctx, getCommentScoreVote, arg.VoterID, arg.CommentID)
-	var i GetCommentScoreVoteRow
-	err := row.Scan(&i.ID, &i.Score, &i.UserVote)
-	return i, err
-}
-
 const getCommentsByPost = `-- name: GetCommentsByPost :many
 SELECT
     c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score,
@@ -206,9 +179,9 @@ FROM comments c
 JOIN users u ON u.id = c.author_id
 LEFT JOIN comment_votes cv
     ON cv.comment_id = c.id
-    AND cv.voter_id = $2::uuid
+    AND cv.voter_id = $2::UUID
 WHERE c.post_id = $1
-ORDER BY c.created_at DESC, c.id ASC
+ORDER BY c.score DESC, c.created_at DESC, c.id ASC
 `
 
 type GetCommentsByPostParams struct {
@@ -391,8 +364,8 @@ updated_comment AS (
 SELECT COALESCE(
     (SELECT score FROM updated_comment),
     (SELECT score FROM comments c WHERE c.id = $1)
-) AS new_comment_score,
-(SELECT diff FROM delta_calc)::int AS applied_delta
+)::BIGINT AS new_comment_score,
+(SELECT diff FROM delta_calc)::SMALLINT AS applied_delta
 `
 
 type UpsertCommentVoteParams struct {
@@ -402,8 +375,8 @@ type UpsertCommentVoteParams struct {
 }
 
 type UpsertCommentVoteRow struct {
-	NewCommentScore interface{}
-	AppliedDelta    int32
+	NewCommentScore int64
+	AppliedDelta    int16
 }
 
 func (q *Queries) UpsertCommentVote(ctx context.Context, arg UpsertCommentVoteParams) (UpsertCommentVoteRow, error) {

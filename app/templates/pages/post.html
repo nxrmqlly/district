@@ -6,6 +6,27 @@
 				<h2>{{ if not .Data.DeletedAt }} {{- .Data.Title -}} {{ else }} [deleted] {{ end }} <span>[#{{ .Data.ID }}]</span></h2>
 			</div>
 			<div class="post-meta">
+				{{ if .Session }}
+					{{ if and (ne .Session.UserID .Data.AuthorID) (not .Data.DeletedAt) }}
+						<form
+							class="vote-form post-vote-form inline-form meta-form"
+							method="post"
+							action="/p/{{ .Data.ID }}/vote"
+							hx-post="/p/{{ .Data.ID }}/vote"
+							hx-target="#post-vote-{{ .Data.ID }}"
+							hx-swap="innerHTML"
+						>
+							<div id="post-vote-{{ .Data.ID }}">
+								{{ template "vote_control" .Data }}
+							</div>
+						</form>
+					{{ else }}
+						{{ template "vote_score" .Score }}
+					{{ end }}
+
+					|
+				{{ end }}
+
 				<span>
 					{{ if not .Data.DeletedAt }}
 						<a class="post-meta-link" href="/u/{{ .Data.AuthorUsername }}">
@@ -163,28 +184,6 @@
                 text-decoration: underline;
                 cursor: pointer;
             }
-
-            & > .comment-vote-form {
-                display: inline-flex;
-                
-                & button {
-                    text-decoration: none !important;
-                }
-
-                & button.voted-up {
-                    color: var(--primary);
-                }
-
-                & button.voted-dn {
-                    color: var(--error);
-                }
-
-                & .vote-score {
-                    display: inline-block;
-                    text-align: center;
-                    min-width: 0.6rem;
-                }
-            }
         }
 
         & > .comment-children {
@@ -198,6 +197,28 @@
 
         & .comment-reply-form {
             width: 70%;
+        }
+    }
+
+    .vote-form {
+        display: inline-flex;
+
+        & button {
+            text-decoration: none !important;
+        }
+
+        & button.voted-up {
+            color: var(--primary);
+        }
+
+        & button.voted-dn {
+            color: var(--error);
+        }
+
+        & .vote-score {
+            display: inline-block;
+            text-align: center;
+            min-width: 0.6rem;
         }
     }
 </style>

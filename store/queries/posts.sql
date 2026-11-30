@@ -1,8 +1,14 @@
 -- name: GetPost :one
-SELECT p.*, u.username as author_username
+SELECT
+    p.*,
+    u.username AS author_username,
+    COALESCE(pv.value, 0)::SMALLINT AS user_vote
 FROM posts p
-JOIN users u ON u.id = p.author_id
-WHERE p.id = $1;
+JOIN users u ON p.author_id = u.id
+LEFT JOIN post_votes pv
+    ON pv.post_id = p.id
+    AND pv.voter_id = sqlc.narg(voter_id)::UUID
+WHERE p.id = @post_id;
 
 -- name: NewPost :one
 INSERT INTO posts
@@ -97,5 +103,29 @@ updated_post AS (
 SELECT COALESCE(
     (SELECT score FROM updated_post),
     (SELECT score FROM posts p WHERE p.id = @post_id)
-) AS new_post_score,
-(SELECT diff FROM delta_calc)::int AS applied_delta;
+)::BIGINT AS new_post_score,
+(SELECT diff FROM delta_calc)::SMALLINT AS applied_delta;
+
+-- name: DeletePostVote :one
+WITH deleted AS (
+    DELETE FROM post_votes
+    WHERE post_id = @post_id
+        AND voter_id = @voter_id
+    RETURNING value
+),
+updated_post AS (
+    UPDATE posts p
+    SET score = p.score - (SELECT value FROM deleted)
+    WHERE p.id = @post_id
+        AND EXISTS (SELECT 1 FROM deleted)
+    RETURNING p.author_id, p.score
+)
+SELECT
+    COALESCE(
+        (SELECT score FROM updated_post),
+        (SELECT score FROM posts p WHERE p.id = @post_id)
+    )::BIGINT AS new_post_score,
+    COALESCE(
+        (SELECT -value FROM deleted),
+        0
+    )::SMALLINT AS applied_delta;

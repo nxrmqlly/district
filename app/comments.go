@@ -345,7 +345,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	row, err := qtx.LockComment(r.Context(), store.LockCommentParams{
-		ID:     id,
+		ID:     comment.ID,
 		PostID: comment.PostID,
 	})
 	if err != nil {
@@ -364,7 +364,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	has, err := qtx.HasCommentReplies(r.Context(), &id)
+	has, err := qtx.HasCommentReplies(r.Context(), &comment.ID)
 	if err != nil {
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -372,12 +372,12 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 
 	if has {
 		_, err = qtx.SoftDeleteComment(r.Context(), store.SoftDeleteCommentParams{
-			ID:       id,
+			ID:       comment.ID,
 			AuthorID: sess.UserID,
 		})
 	} else {
 		_, err = qtx.HardDeleteComment(r.Context(), store.HardDeleteCommentParams{
-			ID:       id,
+			ID:       comment.ID,
 			AuthorID: sess.UserID,
 		})
 	}
@@ -394,6 +394,12 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, fmt.Sprintf("/p/%d", comment.PostID), http.StatusSeeOther)
+}
+
+type VoteControlData struct {
+	ItemID   int64
+	Score    int64
+	UserVote int16
 }
 
 func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
@@ -423,6 +429,7 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	action := r.FormValue("action")
+
 	tx, err := ro.pool.Begin(r.Context())
 	if err != nil {
 		log.Printf("cmt vote txn: %v", err)
@@ -433,7 +440,7 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 	qtx := ro.queries.WithTx(tx)
 
 	_, err = qtx.LockComment(r.Context(), store.LockCommentParams{
-		ID:     id,
+		ID:     comment.ID,
 		PostID: comment.PostID,
 	})
 
@@ -447,32 +454,54 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var (
+		vote VoteControlData
+		verr error
+	)
 
 	switch action {
 	case "up":
-		_, err = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
-			CommentID: id,
+		var row store.UpsertCommentVoteRow
+		row, verr = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
+			CommentID: comment.ID,
 			VoterID:   sess.UserID,
 			Value:     1,
 		})
+		vote = VoteControlData{
+			ItemID:   comment.ID,
+			Score:    row.NewCommentScore,
+			UserVote: 1,
+		}
 	case "down":
-		_, err = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
-			CommentID: id,
+		var row store.UpsertCommentVoteRow
+		row, verr = qtx.UpsertCommentVote(r.Context(), store.UpsertCommentVoteParams{
+			CommentID: comment.ID,
 			VoterID:   sess.UserID,
 			Value:     -1,
 		})
+		vote = VoteControlData{
+			ItemID:   comment.ID,
+			Score:    row.NewCommentScore,
+			UserVote: -1,
+		}
 	case "remove":
-		_, err = qtx.DeleteCommentVote(r.Context(), store.DeleteCommentVoteParams{
-			CommentID: id,
+		var row store.DeleteCommentVoteRow
+		row, verr = qtx.DeleteCommentVote(r.Context(), store.DeleteCommentVoteParams{
+			CommentID: comment.ID,
 			VoterID:   sess.UserID,
 		})
+		vote = VoteControlData{
+			ItemID:   comment.ID,
+			Score:    row.NewCommentScore,
+			UserVote: 0,
+		}
 	default:
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
-	if err != nil {
-		log.Printf("err: update comment vote: %v", err)
+	if verr != nil {
+		log.Printf("err: update comment vote: %v", verr)
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -485,19 +514,9 @@ func (ro *Router) handleCommentVote(w http.ResponseWriter, r *http.Request) {
 
 	if r.Header.Get("HX-Request") == "true" {
 		// render fragment if htmx wants to do its replacing
-		vote, err := ro.queries.GetCommentScoreVote(r.Context(), store.GetCommentScoreVoteParams{
-			CommentID: comment.ID,
-			VoterID:   sess.UserID,
-		})
-		if err != nil {
-			log.Printf("err: get comment new score vote: %v", err)
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
-			return
-		}
-
 		ro.RenderFragment(w, r, "vote_control", vote)
 		return
 	}
 
-	http.Redirect(w, r, fmt.Sprintf("/p/%d#comment-%d", comment.PostID, id), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/p/%d#comment-%d", comment.PostID, comment.ID), http.StatusSeeOther)
 }

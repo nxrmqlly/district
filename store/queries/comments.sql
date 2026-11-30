@@ -7,9 +7,9 @@ FROM comments c
 JOIN users u ON u.id = c.author_id
 LEFT JOIN comment_votes cv
     ON cv.comment_id = c.id
-    AND cv.voter_id = sqlc.narg(voter_id)::uuid
+    AND cv.voter_id = sqlc.narg(voter_id)::UUID
 WHERE c.post_id = $1
-ORDER BY c.created_at DESC, c.id ASC;
+ORDER BY c.score DESC, c.created_at DESC, c.id ASC;
 
 -- name: CreateComment :one
 INSERT INTO comments
@@ -111,8 +111,8 @@ updated_comment AS (
 SELECT COALESCE(
     (SELECT score FROM updated_comment),
     (SELECT score FROM comments c WHERE c.id = @comment_id)
-) AS new_comment_score,
-(SELECT diff FROM delta_calc)::int AS applied_delta;
+)::BIGINT AS new_comment_score,
+(SELECT diff FROM delta_calc)::SMALLINT AS applied_delta;
 
 -- name: DeleteCommentVote :one
 WITH deleted AS (
@@ -132,16 +132,8 @@ SELECT
     COALESCE(
         (SELECT score FROM updated_comment),
         (SELECT score FROM comments c WHERE c.id = @comment_id)
-    ) AS new_comment_score,
+    )::BIGINT AS new_comment_score,
     COALESCE(
         (SELECT -value FROM deleted),
         0
-    )::INT AS applied_delta;
-
--- name: GetCommentScoreVote :one
-SELECT c.id, c.score, COALESCE(cv.value, 0)::SMALLINT AS user_vote
-FROM comments c
-LEFT JOIN comment_votes cv
-    ON cv.comment_id = c.id
-    AND cv.voter_id = @voter_id
-WHERE c.id = @comment_id;
+    )::SMALLINT AS applied_delta;

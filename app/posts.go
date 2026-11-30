@@ -70,6 +70,11 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 		sess = nil
 	}
 
+	var sessUID *uuid.UUID
+	if sess != nil {
+		sessUID = &sess.UserID
+	}
+
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
@@ -77,7 +82,10 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	post, err := ro.queries.GetPost(r.Context(), id)
+	post, err := ro.queries.GetPost(r.Context(), store.GetPostParams{
+		PostID:  id,
+		VoterID: sessUID,
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -87,13 +95,8 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var sessUID *uuid.UUID
-	if sess != nil {
-		sessUID = &sess.UserID
-	}
-
 	comments, err := ro.queries.GetCommentsByPost(r.Context(), store.GetCommentsByPostParams{
-		PostID:  id,
+		PostID:  post.ID,
 		VoterID: sessUID,
 	})
 	if err != nil {
@@ -128,7 +131,10 @@ func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row, err := ro.queries.GetPost(r.Context(), id)
+	row, err := ro.queries.GetPost(r.Context(), store.GetPostParams{
+		PostID:  id,
+		VoterID: &sess.UserID,
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -169,7 +175,7 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 	body := strings.TrimSpace(r.FormValue("body"))
 
 	if title == "" || body == "" {
-		row, err := ro.queries.GetPost(r.Context(), id)
+		row, err := ro.queries.GetPost(r.Context(), store.GetPostParams{PostID: id})
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				http.NotFound(w, r)
@@ -229,7 +235,7 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 
 	qtx := ro.queries.WithTx(tx)
 
-	row, err := qtx.LockPost(r.Context(), id)
+	post, err := qtx.LockPost(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -239,12 +245,12 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// not matching user id to author
-	if row.AuthorID != sess.UserID {
+	if post.AuthorID != sess.UserID {
 		http.NotFound(w, r)
 		return
 	}
 
-	has, err := qtx.HasPostComments(r.Context(), id)
+	has, err := qtx.HasPostComments(r.Context(), post.ID)
 	if err != nil {
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -252,12 +258,12 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 
 	if has {
 		_, err = qtx.SoftDeletePost(r.Context(), store.SoftDeletePostParams{
-			ID:       id,
+			ID:       post.ID,
 			AuthorID: sess.UserID,
 		})
 	} else {
 		_, err = qtx.HardDeletePost(r.Context(), store.HardDeletePostParams{
-			ID:       id,
+			ID:       post.ID,
 			AuthorID: sess.UserID,
 		})
 	}
@@ -272,8 +278,123 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if has {
-		http.Redirect(w, r, fmt.Sprintf("/p/%d", id), http.StatusSeeOther)
+		http.Redirect(w, r, fmt.Sprintf("/p/%d", post.ID), http.StatusSeeOther)
 	} else {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	}
+}
+
+func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFromContext(r.Context())
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		log.Println(err)
+		http.NotFound(w, r)
+		return
+	}
+
+	post, err := ro.queries.GetPost(r.Context(), store.GetPostParams{PostID: id})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("get post: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		return
+	}
+
+	action := r.FormValue("action")
+	tx, err := ro.pool.Begin(r.Context())
+	if err != nil {
+		log.Printf("post vote txn: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	qtx := ro.queries.WithTx(tx)
+
+	_, err = qtx.LockPost(r.Context(), post.ID)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("lock post: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	var (
+		vote VoteControlData
+		verr error
+	)
+
+	switch action {
+	case "up":
+		var row store.UpsertPostVoteRow
+		row, verr = qtx.UpsertPostVote(r.Context(), store.UpsertPostVoteParams{
+			PostID:  post.ID,
+			VoterID: sess.UserID,
+			Value:   1,
+		})
+		vote = VoteControlData{
+			ItemID:   post.ID,
+			Score:    row.NewPostScore,
+			UserVote: 1,
+		}
+	case "down":
+		var row store.UpsertPostVoteRow
+		row, verr = qtx.UpsertPostVote(r.Context(), store.UpsertPostVoteParams{
+			PostID:  post.ID,
+			VoterID: sess.UserID,
+			Value:   -1,
+		})
+		vote = VoteControlData{
+			ItemID:   post.ID,
+			Score:    row.NewPostScore,
+			UserVote: -1,
+		}
+	case "remove":
+		var row store.DeletePostVoteRow
+		row, verr = qtx.DeletePostVote(r.Context(), store.DeletePostVoteParams{
+			PostID:  post.ID,
+			VoterID: sess.UserID,
+		})
+		vote = VoteControlData{
+			ItemID:   post.ID,
+			Score:    row.NewPostScore,
+			UserVote: 0,
+		}
+	default:
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if verr != nil {
+		log.Printf("err: update post vote: %v", verr)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		log.Printf("err: update post vote: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if r.Header.Get("HX-Request") == "true" {
+		// render fragment if htmx wants to do its replacing
+		ro.RenderFragment(w, r, "vote_control", vote)
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", post.ID), http.StatusSeeOther)
 }
