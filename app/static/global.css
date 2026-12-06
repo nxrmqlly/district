@@ -136,16 +136,16 @@ select {
         font-weight: 400;
         font-family: var(--font);
     }
+}
 
-    & .alt-callout {
-        font-size: 1rem;
-        margin-top: 1.4rem;
+.alt-callout {
+    font-size: 1rem;
+    margin-top: 1.4rem;
 
-        & > a {
-            color: var(--accent);
-            &:active {
-                color: var(--primary);
-            }
+    & > a {
+        color: var(--accent);
+        &:active {
+            color: var(--primary);
         }
     }
 }
@@ -227,8 +227,12 @@ select {
     }
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
     font-weight: 400;
     margin-bottom: 0;
-
 }

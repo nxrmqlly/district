@@ -64,6 +64,8 @@ func parseTemplates() (*template.Template, error) {
 	root.Funcs(template.FuncMap{
 		"render":  renderFunc(root),
 		"timeago": timeagoFunc,
+		"lower":   strings.ToLower,
+		"upper":   strings.ToUpper,
 	})
 
 	if err := fs.WalkDir(templatesFS, ".", func(path string, d fs.DirEntry, err error) error {

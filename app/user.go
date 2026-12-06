@@ -5,14 +5,19 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/nxrmqlly/district/app/httpx"
 )
 
 type UserPageData struct {
-	Username string
-	Karma    int
+	UserID    uuid.UUID
+	Username  string
+	Karma     int
+	CreatedAt time.Time
+	Bio       *string
 }
 
 func (ro *Router) handleUserView(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +33,10 @@ func (ro *Router) handleUserView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ro.RenderPage(w, r, "user", fmt.Sprintf("user: %s", username), UserPageData{
+		UserID:   user.ID,
 		Username: *user.Username,
 		Karma:    int(user.Karma),
+		CreatedAt: user.CreatedAt,
+		Bio:      user.Bio,
 	})
 }

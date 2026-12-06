@@ -3,14 +3,52 @@
 	<h2>
 		<span>/u/</span>{{ .Data.Username }}
 	</h2>
-	{{ .Data.Karma }}
+	<div class="user-info">
+		<span >joined:</span>
+		<span>{{ .Data.CreatedAt.Format "Jan 2, 2006" }}</span>
+
+		<span >karma:</span>
+		<span>{{ .Data.Karma }}</span>
+
+		<span>bio:</span>
+		<span>
+			{{ if .Data.Bio }}
+				<div class="user-bio">{{ .Data.Bio }}</div>
+			{{ else }}
+				<span class="muted">no bio set.</span>
+			{{ end }}
+		</span>
+	</div>
+
+	{{ if and (.Session) (eq .Session.UserID .Data.UserID) }}
+		<div class="alt-callout">you can edit your profile in the <a href="/settings">settings page</a></div>
+	{{ end }}
 </main>
 <style>
     h2 {
         background-color: var(--surface);
-        & > span {
-            color: var(--text-subtle);
+        margin-bottom: 1rem;
+    }
+    h2 > span, p > span {
+        color: var(--text-muted);
+    }
+    .user-info {
+        display: grid;
+        grid-template-columns: min-content 1fr;
+        gap: 0.4rem 1rem;
+
+        & > span:nth-child(odd) {
+            color: var(--text-muted);
         }
     }
+    .muted {
+        color: var(--text-muted);
+    }
+
+    .user-bio {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
 </style>
 {{ end }}

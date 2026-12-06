@@ -75,4 +75,5 @@ type User struct {
 	DeletedAt     *time.Time
 	DeactivatedAt *time.Time
 	Karma         int64
+	Bio           *string
 }
