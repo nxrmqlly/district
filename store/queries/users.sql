@@ -35,3 +35,6 @@ WHERE u.id = $1;
 
 -- name: SetUserBio :exec
 UPDATE users SET bio = $2 WHERE id = $1;
+
+-- name: UpdateUserEmail :exec
+UPDATE users SET email = $2 WHERE id = $1;

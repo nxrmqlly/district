@@ -154,6 +154,36 @@ func (s *Service) RegisterUser(ctx context.Context, email, username, passwd stri
 	}, nil
 }
 
+func (s *Service) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, password string) error {
+	user, err := s.queries.GetUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	ok, err := VerifyPassword(password, *user.PasswdHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrInvalidCredentials
+	}
+
+	if err := s.queries.UpdateUserEmail(ctx, store.UpdateUserEmailParams{
+		ID:    userID,
+		Email: &email,
+	}); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			switch pgErr.ConstraintName {
+			case "users_email_key", "users_email_lower_idx":
+				return ErrEmailInUse
+			}
+		}
+		return err
+	}
+	return nil
+}
+
 func (s *Service) Authenticate(ctx context.Context, login, password string) (*AuthUser, error) {
 	user, err := s.queries.GetUserByLogin(ctx, login)
 	if err != nil {

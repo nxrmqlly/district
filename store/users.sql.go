@@ -143,3 +143,17 @@ func (q *Queries) SetUserBio(ctx context.Context, arg SetUserBioParams) error {
 	_, err := q.db.Exec(ctx, setUserBio, arg.ID, arg.Bio)
 	return err
 }
+
+const updateUserEmail = `-- name: UpdateUserEmail :exec
+UPDATE users SET email = $2 WHERE id = $1
+`
+
+type UpdateUserEmailParams struct {
+	ID    uuid.UUID
+	Email *string
+}
+
+func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) error {
+	_, err := q.db.Exec(ctx, updateUserEmail, arg.ID, arg.Email)
+	return err
+}
