@@ -1,0 +1,16 @@
+{{ define "user" }}
+<main class="user-main">
+	<h2>
+		<span>/u/</span>{{ .Data.Username }}
+	</h2>
+	{{ .Data.Karma }}
+</main>
+<style>
+    h2 {
+        background-color: var(--surface);
+        & > span {
+            color: var(--text-subtle);
+        }
+    }
+</style>
+{{ end }}
