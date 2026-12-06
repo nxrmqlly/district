@@ -129,3 +129,17 @@ func (q *Queries) ReconcileUserKarma(ctx context.Context, authorID uuid.UUID) er
 	_, err := q.db.Exec(ctx, reconcileUserKarma, authorID)
 	return err
 }
+
+const setUserBio = `-- name: SetUserBio :exec
+UPDATE users SET bio = $2 WHERE id = $1
+`
+
+type SetUserBioParams struct {
+	ID  uuid.UUID
+	Bio string
+}
+
+func (q *Queries) SetUserBio(ctx context.Context, arg SetUserBioParams) error {
+	_, err := q.db.Exec(ctx, setUserBio, arg.ID, arg.Bio)
+	return err
+}

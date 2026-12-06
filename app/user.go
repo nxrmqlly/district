@@ -17,7 +17,7 @@ type UserPageData struct {
 	Username  string
 	Karma     int
 	CreatedAt time.Time
-	Bio       *string
+	Bio       string
 }
 
 func (ro *Router) handleUserView(w http.ResponseWriter, r *http.Request) {

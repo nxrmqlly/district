@@ -32,3 +32,6 @@ SET karma = (
     ), 0)
 )
 WHERE u.id = $1;
+
+-- name: SetUserBio :exec
+UPDATE users SET bio = $2 WHERE id = $1;

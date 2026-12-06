@@ -31,6 +31,9 @@
 			<div class="setting">
 				<h3>user bio</h3>
 				<form class="writing-form" action="/settings/bio" method="post">
+					{{ if .Data.BioFormError }}
+						<p class="form-error">{{ .Data.BioFormError }}</p>
+					{{ end }}
 					<textarea
 						id="bio"
 						class="bio-textarea"

@@ -84,6 +84,7 @@ func (ro *Router) routes() error {
 	ro.Handle("POST /logout", ro.handleLogout, ro.RequireAuth)
 	ro.Handle("GET  /settings", ro.handleSettingsView, ro.RequireAuthRedirect)
 	ro.Handle("POST /settings/email", ro.handleSettingsEmail, ro.RequireAuth)
+	ro.Handle("POST /settings/bio", ro.handleSettingsBio, ro.RequireAuth)
 	ro.Handle("GET  /u/{username}", ro.handleUserView)
 
 	return nil
