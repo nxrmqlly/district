@@ -9,6 +9,7 @@ import (
 
 type SettingsPageData struct {
 	UserEmail string
+	UserBio   *string
 }
 
 func (ro *Router) handleSettingsView(w http.ResponseWriter, r *http.Request) {
@@ -22,6 +23,7 @@ func (ro *Router) handleSettingsView(w http.ResponseWriter, r *http.Request) {
 	}
 	ro.RenderPage(w, r, "settings", "settings", SettingsPageData{
 		UserEmail: *row.Email,
+		UserBio:   row.Bio,
 	})
 }
 func (ro *Router) handleSettingsEmail(w http.ResponseWriter, r *http.Request) {
