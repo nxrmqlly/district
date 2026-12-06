@@ -4,27 +4,24 @@
 		{{ if not .DeletedAt }} {{- .Body -}} {{ else }} [deleted] {{ end }}
 	</div>
 	<div class="comment-meta meta-form" x-data="{ replyOpen: false }">
-		{{ if .Session }}
-
-			{{ if and (ne .Session.UserID .AuthorID) (not .DeletedAt) }}
-				<form
-					class="vote-form comment-vote-form inline-form meta-form"
-					method="post"
-					action="/comments/{{ .ID }}/vote"
-					hx-post="/comments/{{ .ID }}/vote"
-					hx-target="#comment-vote-{{ .ID }}"
-					hx-swap="innerHTML"
-				>
-					<div id="comment-vote-{{ .ID }}">
-						{{ template "vote_control" . }}
-					</div>
-				</form>
-			{{ else }}
-				{{ template "vote_score" .Score }}
-			{{ end }}
-
-			|
+		{{ if and .Session (and (ne .Session.UserID .AuthorID) (not .DeletedAt)) }}
+			<form
+				class="vote-form comment-vote-form inline-form meta-form"
+				method="post"
+				action="/comments/{{ .ID }}/vote"
+				hx-post="/comments/{{ .ID }}/vote"
+				hx-target="#comment-vote-{{ .ID }}"
+				hx-swap="innerHTML"
+			>
+				<div id="comment-vote-{{ .ID }}">
+					{{ template "vote_control" . }}
+				</div>
+			</form>
+		{{ else }}
+			{{ template "vote_score" .Score }}
 		{{ end }}
+		|
+
 
 		<span>
 			{{ if not .DeletedAt }}

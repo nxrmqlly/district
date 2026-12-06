@@ -16,5 +16,11 @@ enabled = true
 require_email_verify = false
 invite_only = false
 
+[feed]
+top_window = "168h"
+top_gravity = 1.8
+top_offset = 2.0
+top_score_factor = 1.0
+
 [workers]
 karma = 2

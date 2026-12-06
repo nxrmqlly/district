@@ -13,6 +13,7 @@ type Config struct {
 	Server       `toml:"server"`
 	Session      `toml:"session"`
 	Registration `toml:"registration"`
+	Feed         `toml:"feed"`
 	Workers      `toml:"Workers"`
 
 	Themes *ThemeRegistry `toml:"-"`
@@ -20,6 +21,13 @@ type Config struct {
 
 type Workers struct {
 	Karma int `toml:"karma"`
+}
+
+type Feed struct {
+	TopWindow      time.Duration `toml:"top_window"`
+	TopGravity     float64       `toml:"top_gravity"`
+	TopOffset      float64       `toml:"top_offset"`
+	TopScoreFactor float64       `toml:"top_score_factor"`
 }
 
 type Site struct {

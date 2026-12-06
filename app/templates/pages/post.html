@@ -6,27 +6,23 @@
 				<h2>{{ if not .Data.DeletedAt }} {{- .Data.Title -}} {{ else }} [deleted] {{ end }} <span>[#{{ .Data.ID }}]</span></h2>
 			</div>
 			<div class="post-meta">
-				{{ if .Session }}
-					{{ if and (ne .Session.UserID .Data.AuthorID) (not .Data.DeletedAt) }}
-						<form
-							class="vote-form post-vote-form inline-form meta-form"
-							method="post"
-							action="/p/{{ .Data.ID }}/vote"
-							hx-post="/p/{{ .Data.ID }}/vote"
-							hx-target="#post-vote-{{ .Data.ID }}"
-							hx-swap="innerHTML"
-						>
-							<div id="post-vote-{{ .Data.ID }}">
-								{{ template "vote_control" .Data }}
-							</div>
-						</form>
-					{{ else }}
-						{{ template "vote_score" .Data.Score }}
-					{{ end }}
-
-					|
+				{{ if and .Session (and (ne .Session.UserID .Data.AuthorID) (not .Data.DeletedAt)) }}
+					<form
+						class="vote-form post-vote-form inline-form meta-form"
+						method="post"
+						action="/p/{{ .Data.ID }}/vote"
+						hx-post="/p/{{ .Data.ID }}/vote"
+						hx-target="#post-vote-{{ .Data.ID }}"
+						hx-swap="innerHTML"
+					>
+						<div id="post-vote-{{ .Data.ID }}">
+							{{ template "vote_control" .Data }}
+						</div>
+					</form>
+				{{ else }}
+					{{ template "vote_score" .Data.Score }}
 				{{ end }}
-
+				|
 				<span>
 					{{ if not .Data.DeletedAt }}
 						<a class="post-meta-link" href="/u/{{ .Data.AuthorUsername }}">
@@ -45,7 +41,7 @@
 					<span>
 						{{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }}
 							| <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
-							| <form
+							<form
 								class="inline-form meta-form"
 								action="/p/{{ .Data.ID }}/delete"
 								method="post">
@@ -58,34 +54,33 @@
 			<div class="post-body">{{ if .Data.Body }} {{- .Data.Body -}} {{ else }} [deleted] {{ end }}</div>
 		</article>
 
-		{{ if .Session }}
-			<form
-				class="new-comment-form"
-				method="post"
-				action="/p/{{ .Data.ID }}/comment"
-				hx-post="/p/{{ .Data.ID }}/comment"
-				hx-on::after-request="if(event.detail.successful) this.reset()"
-				hx-target="#comments-inner-{{ .Data.ID }}"
-				hx-swap="afterbegin"
-			>
-				<input type="hidden" name="parent_id" value="" />
-				<textarea
-					minlength="1"
-					name="body"
-					id="comment_body"
-					placeholder="write a comment..."
-					required
-				>
-					{{- "" -}}
-				</textarea>
-				<button type="submit">comment</button>
-			</form>
-		{{ else }}
-			<p><a class="subtle-link" href="/login">log in</a> to leave a comment</p>
-		{{ end }}
-
 		<section class="comments">
 			<h3>discussion</h3>
+			{{ if .Session }}
+				<form
+					class="new-comment-form"
+					method="post"
+					action="/p/{{ .Data.ID }}/comment"
+					hx-post="/p/{{ .Data.ID }}/comment"
+					hx-on::after-request="if(event.detail.successful) this.reset()"
+					hx-target="#comments-inner-{{ .Data.ID }}"
+					hx-swap="afterbegin"
+				>
+					<input type="hidden" name="parent_id" value="" />
+					<textarea
+						minlength="1"
+						name="body"
+						id="comment_body"
+						placeholder="write a comment..."
+						required
+					>
+						{{- "" -}}
+					</textarea>
+					<button type="submit">comment</button>
+				</form>
+			{{ else }}
+				<p><a class="subtle-link" href="/login">log in</a> to leave a comment</p>
+			{{ end }}
 			<div class="comments-inner" id="comments-inner-{{ .Data.ID }}">
 				{{ range .Data.Comments }} {{ template "comment" . }} {{ end }}
 			</div>
@@ -153,9 +148,11 @@
 
     .comments {
         h3 {
-            margin: 0 0 0.5rem 0;
+            padding-bottom: 0.5rem ;
+            margin-bottom: 0.5rem ;
             font-weight: 400;
             font-family: var(--font);
+            border-bottom: 1px solid var(--border);
         }
 
         & .comments-inner {
@@ -203,28 +200,7 @@
         }
     }
 
-    .vote-form {
-        display: inline-flex;
 
-        & button {
-            padding: 0;
-            border: 0;
-            background-color: transparent;
-            margin: 0;
-
-            color: var(--text-muted);
-            text-decoration: none !important;
-            cursor: pointer;
-        }
-
-        & button.voted-up {
-            color: var(--primary);
-        }
-
-        & button.voted-dn {
-            color: var(--error);
-        }
-    }
 
     .vote-score {
         display: inline-block;

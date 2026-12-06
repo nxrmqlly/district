@@ -1,11 +1,149 @@
+
 {{ define "home" }}
 
 <main>
+	{{ $root := . }}
+
+	<!--
+	{{ if .Session }}
+		<h3 class="greet">
+			hello, <span><a href="/u/{{ .Session.Username }}">{{ .Session.Username }}</a></span>
+		</h3>
+	{{ end }}
+	-->
+	<nav class="feed-tabs">
+		<span>feed sort:</span>
+		<a href="/" class="{{ if or (eq .Data.Sort "top") (not .Data.Sort) }}active{{ end }}">top</a> |
+		<a href="/?sort=new" class="{{ if eq .Data.Sort "new" }}active{{ end }}">new</a>
+	</nav>
+
+	{{ if .Data.Error }}
+		<p class="error">{{ .Data.Error }}</p>
+	{{ else }}
+		<ol class="posts">
+			{{ range $i, $post := .Data.Posts }}
+				<li class="post">
+					<div class="post-content">
+						<h3 class="post-title">
+							<a href="/p/{{ $post.ID }}">{{ $post.Title }}</a>
+						</h3>
+
+						<div class="post-meta">
+							{{ if and $root.Session (and (ne $root.Session.UserID $post.AuthorID) (not $post.DeletedAt)) }}
+								<form
+									class="vote-form inline-form meta-form"
+									method="post"
+									action="/p/{{ $post.ID }}/vote"
+									hx-post="/p/{{ $post.ID }}/vote"
+									hx-target="#post-vote-{{ $post.ID }}"
+									hx-swap="innerHTML"
+								>
+									<div id="post-vote-{{ $post.ID }}">
+										{{ template "vote_control" $post }}
+									</div>
+								</form>
+							{{ else }}
+								{{ template "vote_score" $post.Score }}
+							{{ end }}
+
+							|
+
+							{{ if not $post.DeletedAt }}
+								<a class="post-meta-link" href="/u/{{ $post.AuthorUsername }}">{{ $post.AuthorUsername }}</a>
+							{{ else }}
+								[deleted]
+							{{ end }}
+
+							| {{ timeago $post.CreatedAt }}
+						</div>
+					</div>
+				</li>
+			{{ else }}
+				<p class="empty">nothing here yet.</p>
+			{{ end }}
+		</ol>
+	{{ end }}
 </main>
 
 <style>
+    /*.greet {
+        & a {
+            color: inherit;
+        }
+        & > span {
+            color: var(--accent);
+        }
+    }*/
+    .feed-tabs {
+        margin-top: 1rem;
+        font-size: 1.2rem;
+        width: 100%;
+        background-color: var(--surface);
+
+        & > .active {
+            color: var(--accent) !important;
+        }
+
+        & > span {
+            color: var(--text-muted)
+        }
+
+        & a, a:active, a:visited {
+            text-decoration: underline;
+            color: var(--text);
+        }
+    }
+
+    .posts {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 0;
+        margin-top: 1.5rem;
+
+        list-style: none;
+        counter-reset: post;
+    }
+
+    .post {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        counter-increment: post;
+
+        &::before {
+            content: counter(post) ".";
+            color: var(--text-muted);
+            min-width: 2ch;
+            text-align: right;
+            flex-shrink: 0;
+        }
+    }
+
+    .post-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .post-title {
+        margin: 0;
+        line-height: 1.3;
+        & a, a:active, a:visited {
+            text-decoration: none;
+            color: var(--text);
+        }
+    }
+    .post-meta-link {
+        color: var(--text-muted);
+    }
+
+    .post-meta {
+        font-size: 1rem;
+        color: var(--text-muted);
+    }
+
     main {
-        min-height: calc(100vh - 1em);
+        min-height: calc(100vh - 1rem);
     }
 </style>
 

@@ -37,3 +37,21 @@ sql:
                     go_type:
                         import: "time"
                         type: "Time"
+
+                  - db_type: "pg_catalog.interval"
+                    go_type: "time.Duration"
+                  - db_type: "pg_catalog.interval"
+                    nullable: true
+                    go_type:
+                      import: "time"
+                      type: "Duration"
+                      pointer: true
+
+                  - db_type: "pg_catalog.interval"
+                    go_type: "time.Duration"
+                  - db_type: "pg_catalog.interval"
+                    nullable: false
+                    go_type:
+                      import: "time"
+                      type: "Duration"
+                      pointer: false

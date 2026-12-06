@@ -58,6 +58,10 @@ func timeagoFunc(t time.Time) string {
 	}
 }
 
+func addFunc(a, b int) int {
+	return a + b
+}
+
 func parseTemplates() (*template.Template, error) {
 	root := template.New("")
 
@@ -66,6 +70,7 @@ func parseTemplates() (*template.Template, error) {
 		"timeago": timeagoFunc,
 		"lower":   strings.ToLower,
 		"upper":   strings.ToUpper,
+		"add":     addFunc,
 	})
 
 	if err := fs.WalkDir(templatesFS, ".", func(path string, d fs.DirEntry, err error) error {
