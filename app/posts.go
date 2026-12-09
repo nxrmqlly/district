@@ -130,8 +130,6 @@ func (ro *Router) handlePostView(w http.ResponseWriter, r *http.Request) {
 		body = San(body)
 	}
 
-	fmt.Println(body)
-
 	ro.RenderPage(w, r, "post", title, PostPageData{
 		GetPostRow: post,
 		Comments:   ct,
