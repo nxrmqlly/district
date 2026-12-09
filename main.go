@@ -15,7 +15,7 @@ import (
 
 func main() {
 	godotenv.Load()
-	config.MustEnv("POSTGRES_CONNSTR")
+	config.MustEnv("POSTGRES_CONNSTR", "BIND_ADDR")
 	config.MustLoad()
 
 	ctx := context.Background()
@@ -41,8 +41,10 @@ func main() {
 	kw := app.NewKarmaWorker(pool)
 	kw.SpawnAll(ctx)
 
+	log.Printf("BIND_ADDR ==== %s", os.Getenv("BIND_ADDR"))
+
 	srv := http.Server{
-		Addr:    config.Get().Server.Address,
+		Addr:    os.Getenv("BIND_ADDR"),
 		Handler: router,
 	}
 

@@ -10,17 +10,17 @@ import (
 
 type Config struct {
 	Site         `toml:"site"`
-	Server       `toml:"server"`
 	Session      `toml:"session"`
 	Registration `toml:"registration"`
 	Feed         `toml:"feed"`
-	Workers      `toml:"Workers"`
+	Workers      `toml:"workers"`
+	Rendering    `toml:"rendering"`
 
 	Themes *ThemeRegistry `toml:"-"`
 }
 
-type Workers struct {
-	Karma int `toml:"karma"`
+type Rendering struct {
+	EnableMarkdown bool `toml:"enable_markdown"`
 }
 
 type Feed struct {
@@ -37,10 +37,6 @@ type Site struct {
 	ExcludeBuiltinThemes bool   `toml:"exclude_builtin_themes"`
 }
 
-type Server struct {
-	Address string `toml:"address"`
-}
-
 type Session struct {
 	Secure   bool          `toml:"secure"`
 	Lifetime time.Duration `toml:"lifetime"`
@@ -50,6 +46,10 @@ type Registration struct {
 	Enabled            bool `toml:"enabled"`
 	RequireEmailVerify bool `toml:"require_email_verify"`
 	InviteOnly         bool `toml:"invite_only"`
+}
+
+type Workers struct {
+	Karma int `toml:"karma"`
 }
 
 var instance *Config

@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/nxrmqlly/district/app/httpx"
+	"github.com/nxrmqlly/district/config"
 	"github.com/nxrmqlly/district/store"
 )
 
@@ -60,11 +62,12 @@ func (ro *Router) handleSubmitCreate(w http.ResponseWriter, r *http.Request) {
 
 type PostPageData struct {
 	store.GetPostRow
+	BodyHTML template.HTML
 
 	Comments []*CommentTree
 }
 
-func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
+func (ro *Router) handlePostView(w http.ResponseWriter, r *http.Request) {
 	sess, ok := SessionFromContext(r.Context())
 	if !ok {
 		sess = nil
@@ -111,9 +114,28 @@ func (ro *Router) handlePostGet(w http.ResponseWriter, r *http.Request) {
 		title = *post.Title
 	}
 
+	body := ""
+	if post.Body != nil {
+		body = *post.Body
+	}
+
+	if config.Get().Rendering.EnableMarkdown {
+		rendered, err := RenderMarkdownSan(body)
+		if err != nil {
+			log.Printf("view post %d: markdown render failed, falling back to plaintext: %v", post.ID, err)
+			rendered = San(body)
+		}
+		body = rendered
+	} else {
+		body = San(body)
+	}
+
+	fmt.Println(body)
+
 	ro.RenderPage(w, r, "post", title, PostPageData{
 		GetPostRow: post,
 		Comments:   ct,
+		BodyHTML:   template.HTML(body),
 	})
 }
 
