@@ -100,22 +100,30 @@ func (q *Queries) DeleteCommentVote(ctx context.Context, arg DeleteCommentVotePa
 
 const editComment = `-- name: EditComment :one
 UPDATE comments
-    SET body = $3,
+    SET body = $1,
         edited_at = NOW()
-WHERE id = $1
-    AND author_id = $2
+WHERE id = $2::bigint
+    AND (
+        author_id = $3::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = $3::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL
 RETURNING id, post_id, parent_id, author_id, body, created_at, deleted_at, edited_at, score
 `
 
 type EditCommentParams struct {
-	ID       int64
-	AuthorID uuid.UUID
-	Body     *string
+	Body      *string
+	CommentID int64
+	AuthorID  uuid.UUID
 }
 
 func (q *Queries) EditComment(ctx context.Context, arg EditCommentParams) (Comment, error) {
-	row := q.db.QueryRow(ctx, editComment, arg.ID, arg.AuthorID, arg.Body)
+	row := q.db.QueryRow(ctx, editComment, arg.Body, arg.CommentID, arg.AuthorID)
 	var i Comment
 	err := row.Scan(
 		&i.ID,
@@ -237,18 +245,26 @@ func (q *Queries) GetCommentsByPost(ctx context.Context, arg GetCommentsByPostPa
 
 const hardDeleteComment = `-- name: HardDeleteComment :execrows
 DELETE FROM comments
-WHERE id = $1
-    AND author_id = $2
+WHERE id = $1::bigint
+    AND (
+        author_id = $2::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = $2::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL
 `
 
 type HardDeleteCommentParams struct {
-	ID       int64
-	AuthorID uuid.UUID
+	CommentID int64
+	AuthorID  uuid.UUID
 }
 
 func (q *Queries) HardDeleteComment(ctx context.Context, arg HardDeleteCommentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, hardDeleteComment, arg.ID, arg.AuthorID)
+	result, err := q.db.Exec(ctx, hardDeleteComment, arg.CommentID, arg.AuthorID)
 	if err != nil {
 		return 0, err
 	}
@@ -303,18 +319,26 @@ const softDeleteComment = `-- name: SoftDeleteComment :execrows
 UPDATE comments
 SET deleted_at = NOW(),
     body = NULL
-WHERE id = $1
-  AND author_id = $2
-  AND deleted_at IS NULL
+WHERE id = $1::bigint
+    AND (
+        author_id = $2::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = $2::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
+    AND deleted_at IS NULL
 `
 
 type SoftDeleteCommentParams struct {
-	ID       int64
-	AuthorID uuid.UUID
+	CommentID int64
+	AuthorID  uuid.UUID
 }
 
 func (q *Queries) SoftDeleteComment(ctx context.Context, arg SoftDeleteCommentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, softDeleteComment, arg.ID, arg.AuthorID)
+	result, err := q.db.Exec(ctx, softDeleteComment, arg.CommentID, arg.AuthorID)
 	if err != nil {
 		return 0, err
 	}

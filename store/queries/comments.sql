@@ -27,10 +27,18 @@ RETURNING *;
 
 -- name: EditComment :one
 UPDATE comments
-    SET body = $3,
+    SET body = $1,
         edited_at = NOW()
-WHERE id = $1
-    AND author_id = $2
+WHERE id = sqlc.arg(comment_id)::bigint
+    AND (
+        author_id = sqlc.arg(author_id)::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = sqlc.arg(author_id)::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL
 RETURNING *;
 
@@ -45,14 +53,30 @@ WHERE c.id = $1
 UPDATE comments
 SET deleted_at = NOW(),
     body = NULL
-WHERE id = $1
-  AND author_id = $2
-  AND deleted_at IS NULL;
+WHERE id = sqlc.arg(comment_id)::bigint
+    AND (
+        author_id = sqlc.arg(author_id)::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = sqlc.arg(author_id)::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
+    AND deleted_at IS NULL;
 
 -- name: HardDeleteComment :execrows
 DELETE FROM comments
-WHERE id = $1
-    AND author_id = $2
+WHERE id = sqlc.arg(comment_id)::bigint
+    AND (
+        author_id = sqlc.arg(author_id)::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = sqlc.arg(author_id)::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL;
 
 -- name: HasCommentReplies :one

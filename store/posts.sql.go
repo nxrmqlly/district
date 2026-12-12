@@ -56,31 +56,39 @@ func (q *Queries) DeletePostVote(ctx context.Context, arg DeletePostVoteParams) 
 
 const editPost = `-- name: EditPost :one
 UPDATE posts
-    SET title = $3,
-        body = $4,
-        embed_url = $5,
+    SET title = $1,
+        body = $2,
+        embed_url = $3,
         edited_at = NOW()
-WHERE id = $1
-    AND author_id = $2
+WHERE id = $4::bigint
+    AND (
+        author_id = $5::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = $5::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL
 RETURNING id, author_id, title, embed_url, body, created_at, deleted_at, edited_at, score
 `
 
 type EditPostParams struct {
-	ID       int64
-	AuthorID uuid.UUID
 	Title    *string
 	Body     *string
 	EmbedUrl *string
+	PostID   int64
+	AuthorID uuid.UUID
 }
 
 func (q *Queries) EditPost(ctx context.Context, arg EditPostParams) (Post, error) {
 	row := q.db.QueryRow(ctx, editPost,
-		arg.ID,
-		arg.AuthorID,
 		arg.Title,
 		arg.Body,
 		arg.EmbedUrl,
+		arg.PostID,
+		arg.AuthorID,
 	)
 	var i Post
 	err := row.Scan(
@@ -202,18 +210,26 @@ func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]Ge
 
 const hardDeletePost = `-- name: HardDeletePost :execrows
 DELETE FROM posts
-WHERE id = $1
-    AND author_id = $2
+WHERE id = $1::bigint
+    AND (
+        author_id = $2::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = $2::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL
 `
 
 type HardDeletePostParams struct {
-	ID       int64
+	PostID   int64
 	AuthorID uuid.UUID
 }
 
 func (q *Queries) HardDeletePost(ctx context.Context, arg HardDeletePostParams) (int64, error) {
-	result, err := q.db.Exec(ctx, hardDeletePost, arg.ID, arg.AuthorID)
+	result, err := q.db.Exec(ctx, hardDeletePost, arg.PostID, arg.AuthorID)
 	if err != nil {
 		return 0, err
 	}
@@ -299,18 +315,26 @@ SET deleted_at = NOW(),
     title = NULL,
     body = NULL,
     embed_url = NULL
-WHERE id = $1
-  AND author_id = $2
+WHERE id = $1::bigint
+    AND (
+        author_id = $2::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = $2::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
   AND deleted_at IS NULL
 `
 
 type SoftDeletePostParams struct {
-	ID       int64
+	PostID   int64
 	AuthorID uuid.UUID
 }
 
 func (q *Queries) SoftDeletePost(ctx context.Context, arg SoftDeletePostParams) (int64, error) {
-	result, err := q.db.Exec(ctx, softDeletePost, arg.ID, arg.AuthorID)
+	result, err := q.db.Exec(ctx, softDeletePost, arg.PostID, arg.AuthorID)
 	if err != nil {
 		return 0, err
 	}

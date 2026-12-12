@@ -197,15 +197,16 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 	if title == "" || body == "" {
 		row, err := ro.queries.GetPost(r.Context(), store.GetPostParams{PostID: id})
 		if err != nil {
+			log.Printf("get post for edit: %v", err)
 			if errors.Is(err, pgx.ErrNoRows) {
 				http.NotFound(w, r)
 				return
 			}
-			log.Printf("get post for edit: %v", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
 		// not matching user id to author
+		log.Printf("handlepostedit: %v", sess.UserRole.CanModerate())
 		if row.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
 			http.NotFound(w, r)
 			return
@@ -218,7 +219,7 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post, err := ro.queries.EditPost(r.Context(), store.EditPostParams{
-		ID:       id,
+		PostID:   id,
 		AuthorID: sess.UserID,
 		Title:    new(title),
 		Body:     new(body),
@@ -278,12 +279,12 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 
 	if has {
 		_, err = qtx.SoftDeletePost(r.Context(), store.SoftDeletePostParams{
-			ID:       post.ID,
+			PostID:   post.ID,
 			AuthorID: sess.UserID,
 		})
 	} else {
 		_, err = qtx.HardDeletePost(r.Context(), store.HardDeletePostParams{
-			ID:       post.ID,
+			PostID:   post.ID,
 			AuthorID: sess.UserID,
 		})
 	}

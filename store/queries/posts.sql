@@ -25,12 +25,20 @@ ORDER BY p.created_at DESC;
 
 -- name: EditPost :one
 UPDATE posts
-    SET title = $3,
-        body = $4,
-        embed_url = $5,
+    SET title = $1,
+        body = $2,
+        embed_url = $3,
         edited_at = NOW()
-WHERE id = $1
-    AND author_id = $2
+WHERE id = sqlc.arg(post_id)::bigint
+    AND (
+        author_id = sqlc.arg(author_id)::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = sqlc.arg(author_id)::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL
 RETURNING *;
 
@@ -40,14 +48,30 @@ SET deleted_at = NOW(),
     title = NULL,
     body = NULL,
     embed_url = NULL
-WHERE id = $1
-  AND author_id = $2
+WHERE id = sqlc.arg(post_id)::bigint
+    AND (
+        author_id = sqlc.arg(author_id)::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = sqlc.arg(author_id)::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
   AND deleted_at IS NULL;
 
 -- name: HardDeletePost :execrows
 DELETE FROM posts
-WHERE id = $1
-    AND author_id = $2
+WHERE id = sqlc.arg(post_id)::bigint
+    AND (
+        author_id = sqlc.arg(author_id)::uuid
+        OR EXISTS (
+            SELECT 1
+            FROM users u
+            WHERE u.id = sqlc.arg(author_id)::uuid
+              AND u.role IN ('moderator', 'admin')
+        )
+    )
     AND deleted_at IS NULL;
 
 -- name: HasPostComments :one

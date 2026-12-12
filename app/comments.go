@@ -288,9 +288,9 @@ func (ro *Router) handleCommentEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ec, err := ro.queries.EditComment(r.Context(), store.EditCommentParams{
-		ID:       id,
-		AuthorID: sess.UserID,
-		Body:     new(body),
+		CommentID: id,
+		AuthorID:  sess.UserID,
+		Body:      new(body),
 	})
 
 	if err != nil {
@@ -372,13 +372,13 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 
 	if has {
 		_, err = qtx.SoftDeleteComment(r.Context(), store.SoftDeleteCommentParams{
-			ID:       comment.ID,
-			AuthorID: sess.UserID,
+			CommentID: comment.ID,
+			AuthorID:  sess.UserID,
 		})
 	} else {
 		_, err = qtx.HardDeleteComment(r.Context(), store.HardDeleteCommentParams{
-			ID:       comment.ID,
-			AuthorID: sess.UserID,
+			CommentID: comment.ID,
+			AuthorID:  sess.UserID,
 		})
 	}
 

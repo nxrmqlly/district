@@ -20,7 +20,13 @@
 						<span>({{ .Role }})</span>
 						{{ if ne .Role "admin" }}
 							|
-							<form class="inline-form meta-form" action="/admin/demote" method="post">
+							<form
+								class="inline-form meta-form"
+								action="/admin/demote"
+								method="post"
+								x-data
+								@submit.prevent="if (confirm('demote {{ .Name }} to user?')) $el.submit()"
+							>
 								<button type="submit" name="modid" value="{{ .ID }}">demote</button>
 							</form>
 						{{ end }}
