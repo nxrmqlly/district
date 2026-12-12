@@ -44,7 +44,10 @@
 							<form
 								class="inline-form meta-form"
 								action="/p/{{ .Data.ID }}/delete"
-								method="post">
+								method="post"
+								x-data
+								@submit.prevent="if (confirm('delete post?')) $el.submit()"
+							>
 								<button type="submit">delete</button>
 							</form>
 						</span>

@@ -50,6 +50,8 @@
 					class="inline-form meta-form"
 					action="/comments/{{ .ID }}/delete"
 					method="post"
+					x-data
+					@submit.prevent="if (confirm('delete comment?')) $el.submit()"
 				>
 					<button type="submit">delete</button>
 				</form>
