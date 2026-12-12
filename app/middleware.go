@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/go-chi/httprate"
+	"github.com/nxrmqlly/district/auth"
 	"github.com/nxrmqlly/district/config"
 )
 
@@ -95,6 +96,17 @@ func (ro *Router) RequireAuth(next http.Handler) http.Handler {
 			return
 		}
 
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (ro *Router) RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sess, ok := SessionFromContext(r.Context())
+		if !ok || sess.UserRole != auth.RoleAdmin {
+			http.Error(w, "forbidden", http.StatusForbidden)
+		}
+		
 		next.ServeHTTP(w, r)
 	})
 }

@@ -42,7 +42,7 @@
 
 		{{ if and (not .DeletedAt) (.Session) }}
 
-			{{ if eq .Session.UserID .AuthorID }} |
+			{{ if or (eq .Session.UserID .AuthorID) (canmod .Session) }} |
 				<a class="meta-form" href="/comments/{{ .ID }}/edit">edit</a>
 
 				|

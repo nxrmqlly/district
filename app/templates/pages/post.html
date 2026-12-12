@@ -38,8 +38,8 @@
 					<span>
 						{{ if .Data.EditedAt }} | (edited) {{ end }}
 					</span>
-					<span>
-						{{ if and (not .Data.DeletedAt) (and .Session (eq .Data.AuthorID .Session.UserID)) }}
+					{{ if and (not .Data.DeletedAt) (and .Session (or (eq .Data.AuthorID .Session.UserID) (canmod .Session))) }}
+						<span>
 							| <a class="post-meta-link" href="/p/{{ .Data.ID }}/edit">edit</a> |
 							<form
 								class="inline-form meta-form"
@@ -47,8 +47,8 @@
 								method="post">
 								<button type="submit">delete</button>
 							</form>
-						{{ end }}
-					</span>
+						</span>
+					{{ end }}
 				</div>
 			</header>
 			<div class="post-body">

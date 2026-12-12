@@ -13,7 +13,7 @@ import (
 )
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
-SELECT s.id, s.user_id, s.token_hash, s.created_at, s.expires_at, s.last_used, s.revoked_at, u.username as session_username
+SELECT s.id, s.user_id, s.token_hash, s.created_at, s.expires_at, s.last_used, s.revoked_at, u.username as session_username, u.role as user_role
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE token_hash = $1
@@ -30,6 +30,7 @@ type GetSessionByTokenHashRow struct {
 	LastUsed        *time.Time
 	RevokedAt       *time.Time
 	SessionUsername *string
+	UserRole        string
 }
 
 func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (GetSessionByTokenHashRow, error) {
@@ -44,6 +45,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 		&i.LastUsed,
 		&i.RevokedAt,
 		&i.SessionUsername,
+		&i.UserRole,
 	)
 	return i, err
 }

@@ -165,7 +165,7 @@ func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if sess.UserID != row.AuthorID {
+	if sess.UserID != row.AuthorID && !sess.UserRole.CanModerate() {
 		httpx.ErrorJSON(w, http.StatusForbidden, "only the author can edit this post.")
 		return
 	}
@@ -206,7 +206,7 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// not matching user id to author
-		if row.AuthorID != sess.UserID {
+		if row.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
 			http.NotFound(w, r)
 			return
 		}
@@ -265,7 +265,7 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// not matching user id to author
-	if post.AuthorID != sess.UserID {
+	if post.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
 		http.NotFound(w, r)
 		return
 	}

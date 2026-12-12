@@ -71,6 +71,7 @@ type AuthSession struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	LastUsed  *time.Time
+	UserRole  Role
 }
 
 type AuthUser struct {
@@ -119,6 +120,7 @@ func (s *Service) GetSession(ctx context.Context, tokenB64 string) (*AuthSession
 		CreatedAt: se.CreatedAt,
 		ExpiresAt: se.ExpiresAt,
 		LastUsed:  se.LastUsed,
+		UserRole:  Role(se.UserRole),
 	}, nil
 }
 
@@ -212,4 +214,20 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*Au
 
 func (s *Service) RevokeSession(ctx context.Context, sessionID uuid.UUID) error {
 	return s.queries.RevokeSession(ctx, sessionID)
+}
+
+type Role string
+
+const (
+	RoleUser      Role = "user"
+	RoleAdmin     Role = "admin"
+	RoleModerator Role = "moderator"
+)
+
+func (r Role) CanModerate() bool {
+	return r == RoleModerator || r == RoleAdmin
+}
+
+func (r Role) CanAdmin() bool {
+	return r == RoleAdmin
 }

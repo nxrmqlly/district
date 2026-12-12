@@ -62,6 +62,10 @@ func addFunc(a, b int) int {
 	return a + b
 }
 
+func canmodFunc(sess *auth.AuthSession) bool {
+	return sess != nil && sess.UserRole.CanModerate()
+}
+
 func parseTemplates() (*template.Template, error) {
 	root := template.New("")
 
@@ -71,6 +75,7 @@ func parseTemplates() (*template.Template, error) {
 		"lower":   strings.ToLower,
 		"upper":   strings.ToUpper,
 		"add":     addFunc,
+		"canmod":  canmodFunc,
 	})
 
 	if err := fs.WalkDir(templatesFS, ".", func(path string, d fs.DirEntry, err error) error {

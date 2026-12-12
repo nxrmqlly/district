@@ -235,7 +235,7 @@ func (ro *Router) handleCommentEditView(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if sess.UserID != c.AuthorID {
+	if sess.UserID != c.AuthorID && !sess.UserRole.CanModerate() {
 		httpx.ErrorJSON(w, http.StatusForbidden, "only the author can edit this comment.")
 		return
 	}
@@ -275,7 +275,7 @@ func (ro *Router) handleCommentEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if c.AuthorID != sess.UserID {
+		if c.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
 			http.NotFound(w, r)
 			return
 		}
@@ -358,7 +358,7 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if row.AuthorID != sess.UserID {
+	if row.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
 		httpx.ErrorJSON(w, http.StatusForbidden, "forbidden")
 		// http.NotFound(w, r)
 		return

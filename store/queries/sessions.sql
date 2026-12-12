@@ -5,7 +5,7 @@ VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetSessionByTokenHash :one
-SELECT s.*, u.username as session_username
+SELECT s.*, u.username as session_username, u.role as user_role
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE token_hash = $1

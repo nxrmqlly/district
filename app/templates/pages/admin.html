@@ -1,0 +1,11 @@
+{{ define "admin" }}
+<main class="admin-main">
+	<h2>admin</h2>
+	{{ if not .Data.Moderators }}
+		no moderators found
+	{{ end }}
+	{{ range .Data.Moderators }}
+		<div class="mod-{{ .ID }}">{{ .Name }}</div>
+	{{ end }}
+</main>
+{{ end }}
