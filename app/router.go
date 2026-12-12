@@ -97,6 +97,8 @@ func (ro *Router) routes() error {
 	ro.Handle("POST /settings/bio", ro.handleSettingsBio, ro.RequireAuth, ro.ratelimit.Profile)
 
 	ro.Handle("GET  /admin", ro.handleAdminView, ro.RequireAuthRedirect, ro.RequireAdmin)
+	ro.Handle("POST /admin/promote", ro.handleAdminPromote, ro.RequireAuth, ro.RequireAdmin)
+	ro.Handle("POST /admin/demote", ro.handleAdminDemote, ro.RequireAuth, ro.RequireAdmin)
 
 	return nil
 }

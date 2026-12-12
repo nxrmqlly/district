@@ -4,15 +4,17 @@ WHERE role IN ('moderator', 'admin')
     AND deleted_at IS NULL
 ORDER BY username;
 
--- name: PromoteUser :exec
+-- name: PromoteUserByUsername :execrows
 UPDATE users SET role = 'moderator'
-WHERE id = $1
-AND deleted_at IS NULL;
+WHERE lower(username) = lower($1)
+    AND role = 'user'
+    AND deleted_at IS NULL;
 
--- name: DemoteUser :exec
+-- name: DemoteUser :execrows
 UPDATE users SET role = 'user'
 WHERE id = $1
-AND deleted_at IS NULL;
+    AND role = 'moderator'
+    AND deleted_at IS NULL;
 
 -- name: AddAdmin :execrows
 UPDATE users

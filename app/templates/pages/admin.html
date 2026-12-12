@@ -4,6 +4,11 @@
 	<article>
 		<section class="moderators">
 			<h3>moderators</h3>
+
+			{{ if .Data.Error }}
+				<p class="form-error">{{ .Data.Error }}</p>
+			{{ end }}
+
 			{{ if not .Data.Moderators }}
 				no moderators found
 			{{ end }}
@@ -12,23 +17,20 @@
 				{{ range .Data.Moderators }}
 					<li class="mod" id="mod-{{ .ID }}">
 						<span>/u/</span>{{ .Name }}
-						|
-						<form class="inline-form meta-form" action="/admin/demote" method="post">
-							<button type="submit" name="modid" value="{{ .ID }}">demote</button>
-						</form>
+						<span>({{ .Role }})</span>
+						{{ if ne .Role "admin" }}
+							|
+							<form class="inline-form meta-form" action="/admin/demote" method="post">
+								<button type="submit" name="modid" value="{{ .ID }}">demote</button>
+							</form>
+						{{ end }}
 					</li>
 				{{ end }}
 			</ol>
-		</section>
-		<section>
-			<h3>add moderator</h3>
 			<form class="modadd-form auth-form" action="/admin/promote" method="post">
-				{{ if .Data.Error }}
-					<p class="form-error">{{ .Data.Error }}</p>
-				{{ end }}
 				<span class="details-parent">
-					<label for="promote-username">username</label>
-					<input id="promote-username" type="text" name="username" placeholder="dave" required>>
+					<label for="promote-username">add moderator:</label>
+					<input id="promote-username" type="text" name="username" placeholder="username" required>
 					<button type="submit">promote</button>
 				</span>
 			</form>
@@ -37,7 +39,14 @@
 </main>
 <style>
     h2 {
+        margin-bottom: 1rem;
         background-color: var(--surface);
+    }
+
+    h3 {
+        margin-top: 0;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--border);
     }
 
     article {
@@ -52,6 +61,7 @@
         }
     }
     .modadd-form {
+        margin-top: 1.5rem;
         & .details-parent {
             display: grid;
             grid-template-columns: max-content 1fr max-content;

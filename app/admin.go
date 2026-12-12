@@ -1,15 +1,19 @@
 package app
 
 import (
+	"log"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/nxrmqlly/district/app/httpx"
+	"github.com/nxrmqlly/district/auth"
 )
 
 type moderator struct {
 	ID   uuid.UUID
 	Name string
+	Role auth.Role
 }
 
 type AdminPageData struct {
@@ -18,8 +22,6 @@ type AdminPageData struct {
 }
 
 func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
-	SessionFromContext(r.Context())
-
 	mods, err := ro.queries.GetModerators(r.Context())
 	if err != nil {
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
@@ -31,8 +33,69 @@ func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
 		data.Moderators = append(data.Moderators, moderator{
 			ID:   m.ID,
 			Name: *m.Username,
+			Role: auth.Role(m.Role),
 		})
 	}
 
+	switch r.URL.Query().Get("error") {
+	case "user-not-found":
+		data.Error = "user not found"
+	case "conflict":
+		data.Error = "user not found or cannot be promoted"
+	}
+
 	ro.RenderPage(w, r, "admin", "admin", data)
+}
+
+func (ro *Router) handleAdminPromote(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		return
+	}
+	username := strings.TrimSpace(r.FormValue("username"))
+	if username == "" {
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "username is required")
+		return
+	}
+
+	rows, err := ro.queries.PromoteUserByUsername(r.Context(), username)
+	if err != nil {
+		log.Printf("promote moderator: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if rows == 0 {
+		http.Redirect(w, r, "/admin?error=conflict", http.StatusSeeOther)
+		return
+	}
+
+	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}
+
+func (ro *Router) handleAdminDemote(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		return
+	}
+
+	modID, err := uuid.Parse(r.FormValue("modid"))
+	if err != nil {
+		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid moderator ID")
+		return
+	}
+
+	rows, err := ro.queries.DemoteUser(r.Context(), modID)
+	if err != nil {
+		log.Printf("demote moderator: %v", err)
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	if rows == 0 {
+		http.Redirect(w, r, "/admin?error=conflict", http.StatusSeeOther)
+		return
+	}
+
+	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }

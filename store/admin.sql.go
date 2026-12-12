@@ -27,15 +27,19 @@ func (q *Queries) AddAdmin(ctx context.Context, lower string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const demoteUser = `-- name: DemoteUser :exec
+const demoteUser = `-- name: DemoteUser :execrows
 UPDATE users SET role = 'user'
 WHERE id = $1
-AND deleted_at IS NULL
+    AND role = 'moderator'
+    AND deleted_at IS NULL
 `
 
-func (q *Queries) DemoteUser(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, demoteUser, id)
-	return err
+func (q *Queries) DemoteUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, demoteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getModerators = `-- name: GetModerators :many
@@ -71,15 +75,19 @@ func (q *Queries) GetModerators(ctx context.Context) ([]GetModeratorsRow, error)
 	return items, nil
 }
 
-const promoteUser = `-- name: PromoteUser :exec
+const promoteUserByUsername = `-- name: PromoteUserByUsername :execrows
 UPDATE users SET role = 'moderator'
-WHERE id = $1
-AND deleted_at IS NULL
+WHERE lower(username) = lower($1)
+    AND role = 'user'
+    AND deleted_at IS NULL
 `
 
-func (q *Queries) PromoteUser(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, promoteUser, id)
-	return err
+func (q *Queries) PromoteUserByUsername(ctx context.Context, lower string) (int64, error) {
+	result, err := q.db.Exec(ctx, promoteUserByUsername, lower)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeAdmin = `-- name: RemoveAdmin :execrows
