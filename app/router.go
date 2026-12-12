@@ -18,6 +18,7 @@ type Router struct {
 	pool      *pgxpool.Pool
 	templates *template.Template
 	auth      *auth.Service
+	ratelimit *RateLimiters
 
 	GlobalMws []Middleware
 }
@@ -34,6 +35,7 @@ func NewRouter(pool *pgxpool.Pool) (*Router, error) {
 		pool:      pool,
 		templates: tmpl,
 		auth:      auth.New(queries),
+		ratelimit: NewRateLimiters(),
 	}
 
 	err = ro.routes()
@@ -64,28 +66,35 @@ func (ro *Router) routes() error {
 
 	ro.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
 	ro.mux.Handle("GET /themes/", http.StripPrefix("/themes/", http.FileServer(http.Dir(themeDir))))
+
 	ro.Handle("GET  /{$}", ro.handleHome)
+
 	ro.Handle("GET  /submit", ro.handleSubmitView, ro.RequireAuthRedirect)
-	ro.Handle("POST /submit", ro.handleSubmitCreate, ro.RequireAuth)
+	ro.Handle("POST /submit", ro.handleSubmitCreate, ro.RequireAuth, ro.ratelimit.Create)
+
 	ro.Handle("GET  /p/{id}", ro.handlePostView)
 	ro.Handle("GET  /p/{id}/edit", ro.handlePostEditView, ro.RequireAuthRedirect)
-	ro.Handle("POST /p/{id}/edit", ro.handlePostEdit, ro.RequireAuth)
-	ro.Handle("POST /p/{id}/delete", ro.handlePostDelete, ro.RequireAuth)
-	ro.Handle("POST /p/{id}/comment", ro.handleCommentCreate, ro.RequireAuth)
-	ro.Handle("POST /p/{id}/vote", ro.handlePostVote, ro.RequireAuth)
-	ro.Handle("GET  /comments/{id}/edit", ro.handleCommentEditView, ro.RequireAuthRedirect)
-	ro.Handle("POST /comments/{id}/edit", ro.handleCommentEdit, ro.RequireAuth)
-	ro.Handle("POST /comments/{id}/delete", ro.handleCommentDelete, ro.RequireAuth)
-	ro.Handle("POST /comments/{id}/vote", ro.handleCommentVote, ro.RequireAuth)
-	ro.Handle("GET  /login", ro.handleLoginView)
-	ro.Handle("POST /login", ro.handleLogin)
-	ro.Handle("GET  /register", ro.handleRegisterView)
-	ro.Handle("POST /register", ro.handleRegister)
-	ro.Handle("POST /logout", ro.handleLogout, ro.RequireAuth)
-	ro.Handle("GET  /settings", ro.handleSettingsView, ro.RequireAuthRedirect)
-	ro.Handle("POST /settings/email", ro.handleSettingsEmail, ro.RequireAuth)
-	ro.Handle("POST /settings/bio", ro.handleSettingsBio, ro.RequireAuth)
+	ro.Handle("POST /p/{id}/edit", ro.handlePostEdit, ro.RequireAuth, ro.ratelimit.Edit)
+	ro.Handle("POST /p/{id}/delete", ro.handlePostDelete, ro.RequireAuth, ro.ratelimit.Delete)
+	ro.Handle("POST /p/{id}/comment", ro.handleCommentCreate, ro.RequireAuth, ro.ratelimit.Create)
+	ro.Handle("POST /p/{id}/vote", ro.handlePostVote, ro.RequireAuth, ro.ratelimit.Vote)
+
 	ro.Handle("GET  /u/{username}", ro.handleUserView)
+
+	ro.Handle("GET  /comments/{id}/edit", ro.handleCommentEditView, ro.RequireAuthRedirect)
+	ro.Handle("POST /comments/{id}/edit", ro.handleCommentEdit, ro.RequireAuth, ro.ratelimit.Edit)
+	ro.Handle("POST /comments/{id}/delete", ro.handleCommentDelete, ro.RequireAuth, ro.ratelimit.Delete)
+	ro.Handle("POST /comments/{id}/vote", ro.handleCommentVote, ro.RequireAuth, ro.ratelimit.Vote)
+
+	ro.Handle("GET  /login", ro.handleLoginView)
+	ro.Handle("POST /login", ro.handleLogin, ro.ratelimit.Auth)
+	ro.Handle("GET  /register", ro.handleRegisterView)
+	ro.Handle("POST /register", ro.handleRegister, ro.ratelimit.Auth)
+	ro.Handle("POST /logout", ro.handleLogout, ro.RequireAuth)
+
+	ro.Handle("GET  /settings", ro.handleSettingsView, ro.RequireAuthRedirect)
+	ro.Handle("POST /settings/email", ro.handleSettingsEmail, ro.RequireAuth, ro.ratelimit.Profile)
+	ro.Handle("POST /settings/bio", ro.handleSettingsBio, ro.RequireAuth, ro.ratelimit.Profile)
 
 	return nil
 }

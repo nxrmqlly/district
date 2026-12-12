@@ -15,6 +15,7 @@ type Config struct {
 	Feed         `toml:"feed"`
 	Workers      `toml:"workers"`
 	Rendering    `toml:"rendering"`
+	Ratelimits   `toml:"ratelimits"`
 
 	Themes *ThemeRegistry `toml:"-"`
 }
@@ -50,6 +51,23 @@ type Registration struct {
 
 type Workers struct {
 	Karma int `toml:"karma"`
+}
+
+type Ratelimits struct {
+	Auth    RateLimit `toml:"auth"`
+	Create  RateLimit `toml:"create"`
+	Edit    RateLimit `toml:"edit"`
+	Delete  RateLimit `toml:"delete"`
+	Vote    RateLimit `toml:"vote"`
+	Profile RateLimit `toml:"profile"`
+}
+
+type RateLimit struct {
+	UserLimit  int           `toml:"user_limit"`
+	UserWindow time.Duration `toml:"user_window"`
+
+	IPLimit  int           `toml:"ip_limit"`
+	IPWindow time.Duration `toml:"ip_window"`
 }
 
 var instance *Config

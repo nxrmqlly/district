@@ -3,9 +3,13 @@ package app
 import (
 	"context"
 	"log"
+	"net"
 	"net/http"
 	"slices"
 	"time"
+
+	"github.com/go-chi/httprate"
+	"github.com/nxrmqlly/district/config"
 )
 
 type contextKey struct{}
@@ -93,4 +97,64 @@ func (ro *Router) RequireAuth(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+type RateLimiters struct {
+	Auth    Middleware
+	Create  Middleware
+	Edit    Middleware
+	Delete  Middleware
+	Vote    Middleware
+	Profile Middleware
+}
+
+func NewRateLimiters() *RateLimiters {
+	limits := config.Get().Ratelimits
+	return &RateLimiters{
+		Auth:    newRL(limits.Auth),
+		Create:  newRL(limits.Create),
+		Edit:    newRL(limits.Edit),
+		Delete:  newRL(limits.Delete),
+		Vote:    newRL(limits.Vote),
+		Profile: newRL(limits.Profile),
+	}
+}
+
+func newRL(cfg config.RateLimit) Middleware {
+	var mws []Middleware
+
+	if cfg.UserLimit > 0 {
+		mws = append(mws, httprate.LimitBy(
+			cfg.UserLimit,
+			cfg.UserWindow,
+			userKey,
+		))
+	}
+	if cfg.IPLimit > 0 {
+		mws = append(mws, httprate.LimitBy(
+			cfg.IPLimit,
+			cfg.IPWindow,
+			ipKey,
+		))
+	}
+	return func(next http.Handler) http.Handler {
+		return Chain(next, mws...)
+	}
+}
+
+func ipKey(r *http.Request) (string, error) {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+
+	return httprate.CanonicalizeIP(host), nil
+}
+
+func userKey(r *http.Request) (string, error) {
+	sess, ok := SessionFromContext(r.Context())
+	if !ok {
+		return ipKey(r) // fallback
+	}
+	return "user:" + sess.UserID.String(), nil
 }

@@ -17,10 +17,45 @@ require_email_verify = false
 invite_only = false
 
 [feed]
-top_window = "168h"
+top_window = "168h" # 7 days
 top_gravity = 1.8
 top_offset = 2.0
 top_score_factor = 1.0
 
 [workers]
 karma = 2
+
+[ratelimits]
+[ratelimits.auth]
+ip_limit = 10
+ip_window = "5m"
+
+[ratelimits.create]
+user_limit = 10
+user_window = "5m"
+ip_limit = 30
+ip_window = "5m"
+
+[ratelimits.edit]
+user_limit = 10
+user_window = "5m"
+ip_limit = 30
+ip_window = "5m"
+
+[ratelimits.delete]
+user_limit = 5
+user_window = "5m"
+ip_limit = 15
+ip_window = "5m"
+
+[ratelimits.vote]
+user_limit = 60
+user_window = "1m"
+ip_limit = 120
+ip_window = "1m"
+
+[ratelimits.profile]
+user_limit = 5
+user_window = "1h"
+ip_limit = 15
+ip_window = "1h"
