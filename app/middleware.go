@@ -105,8 +105,9 @@ func (ro *Router) RequireAdmin(next http.Handler) http.Handler {
 		sess, ok := SessionFromContext(r.Context())
 		if !ok || sess.UserRole != auth.RoleAdmin {
 			http.Error(w, "forbidden", http.StatusForbidden)
+			return
 		}
-		
+
 		next.ServeHTTP(w, r)
 	})
 }

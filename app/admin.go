@@ -14,6 +14,7 @@ type moderator struct {
 
 type AdminPageData struct {
 	Moderators []moderator
+	Error      string
 }
 
 func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {

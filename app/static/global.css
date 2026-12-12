@@ -61,8 +61,8 @@ form {
         }
     }
 
-    & > input[type="submit"],
-    & > button[type="submit"] {
+    & input[type="submit"],
+    & button[type="submit"] {
         &:hover {
             background-color: var(--surface-raised);
             cursor: pointer;
