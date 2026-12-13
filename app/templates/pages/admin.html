@@ -25,9 +25,15 @@
 								action="/admin/demote"
 								method="post"
 								x-data
-								@submit.prevent="if (confirm('demote {{ .Name }} to user?')) $el.submit()"
 							>
-								<button type="submit" name="modid" value="{{ .ID }}">demote</button>
+								<button
+									x-data
+									data-confirm="demote {{ .Name }} to user?"
+									type="submit"
+									name="modid"
+									value="{{ .ID }}"
+									@click="if (!confirm($el.dataset.confirm)) $event.preventDefault()"
+								>demote</button>
 							</form>
 						{{ end }}
 					</li>
