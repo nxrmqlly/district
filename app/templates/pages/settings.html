@@ -53,17 +53,24 @@
 
 			<div class="setting">
 				<h3>change email</h3>
-				<form class="auth-form" action="/settings/email" method="post">
+				<form class="auth-form" action="/settings/email" method="post" x-data="{ newemail: '' }">
 					{{ if .Data.EmailFormError }}
 						<p class="form-error">{{ .Data.EmailFormError }}</p>
 					{{ end }}
 					<span class="details-parent">
 						<label for="email">new email</label>
-						<input id="email" name="email" type="email" placeholder="marco@example.com" required>
+						<input id="email" name="email" type="email" x-model="newemail" placeholder="marco@example.com" required>
 						<label for="email-password">password</label>
 						<input id="email-password" name="password" type="password" required>
 					</span>
-					<button class="submit-btn" type="submit">change my email</button>
+					<button
+						class="submit-btn"
+						type="submit"
+						x-data
+						:data-confirm="`change your email to ${newemail}?`"
+						type="submit"
+						@click="if (!confirm($el.dataset.confirm)) $event.preventDefault()"
+					>change my email</button>
 				</form>
 			</div>
 		</section>

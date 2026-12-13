@@ -92,7 +92,7 @@ func (ro *Router) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, ok := SessionFromContext(r.Context())
 		if !ok {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			ro.RenderError(w,r, http.StatusUnauthorized, "you need to be logged in")
 			return
 		}
 
@@ -104,7 +104,7 @@ func (ro *Router) RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sess, ok := SessionFromContext(r.Context())
 		if !ok || sess.UserRole != auth.RoleAdmin {
-			http.Error(w, "forbidden", http.StatusForbidden)
+			ro.RenderError(w,r, http.StatusForbidden, "you cannot access this page")
 			return
 		}
 

@@ -57,3 +57,11 @@ func (ro *Router) handleHome(w http.ResponseWriter, r *http.Request) {
 		Sort:  sort,
 	})
 }
+
+func (ro *Router) NotFound(w http.ResponseWriter, r *http.Request) {
+	ro.RenderError(w, r, http.StatusNotFound, "the page you're looking for doesn't exist.")
+}
+
+func (ro *Router) handleTeapot(w http.ResponseWriter, r *http.Request) {
+	ro.RenderError(w, r, http.StatusTeapot, "coffee is better anyways.")
+}

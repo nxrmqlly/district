@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/nxrmqlly/district/app/httpx"
 	"github.com/nxrmqlly/district/config"
 	"github.com/nxrmqlly/district/store"
 )
@@ -29,7 +28,7 @@ func (ro *Router) handleSubmitView(w http.ResponseWriter, r *http.Request) {
 func (ro *Router) handleSubmitCreate(w http.ResponseWriter, r *http.Request) {
 	sess, _ := SessionFromContext(r.Context())
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid form")
 		return
 	}
 
@@ -53,7 +52,7 @@ func (ro *Router) handleSubmitCreate(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "could not create post")
+		ro.RenderError(w, r, http.StatusInternalServerError, "could not create post")
 		return
 	}
 
@@ -81,7 +80,7 @@ func (ro *Router) handlePostView(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
-		http.NotFound(w, r)
+		ro.NotFound(w, r)
 		return
 	}
 
@@ -91,10 +90,10 @@ func (ro *Router) handlePostView(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -103,7 +102,7 @@ func (ro *Router) handlePostView(w http.ResponseWriter, r *http.Request) {
 		VoterID: sessUID,
 	})
 	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -147,7 +146,7 @@ func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
-		http.NotFound(w, r)
+		ro.NotFound(w, r)
 		return
 	}
 
@@ -157,16 +156,16 @@ func (ro *Router) handlePostEditView(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
 		log.Printf("get post: %s", err.Error())
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if sess.UserID != row.AuthorID && !sess.UserRole.CanModerate() {
-		httpx.ErrorJSON(w, http.StatusForbidden, "only the author can edit this post.")
+		ro.RenderError(w, r, http.StatusForbidden, "only the author can edit this post.")
 		return
 	}
 
@@ -182,12 +181,12 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
-		http.NotFound(w, r)
+		ro.NotFound(w, r)
 		return
 	}
 
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid form")
 		return
 	}
 
@@ -199,16 +198,16 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			log.Printf("get post for edit: %v", err)
 			if errors.Is(err, pgx.ErrNoRows) {
-				http.NotFound(w, r)
+				ro.NotFound(w, r)
 				return
 			}
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 			return
 		}
 		// not matching user id to author
 		log.Printf("handlepostedit: %v", sess.UserRole.CanModerate())
 		if row.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
 		ro.RenderPage(w, r, "edit", "edit post", PostEditPageData{
@@ -228,11 +227,11 @@ func (ro *Router) handlePostEdit(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
 		log.Printf("edit post: %v", err)
-		http.Error(w, "could not edit post", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "could not edit post")
 		return
 	}
 	http.Redirect(w, r, fmt.Sprintf("/p/%d", post.ID), http.StatusSeeOther)
@@ -243,13 +242,13 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
-		http.NotFound(w, r)
+		ro.NotFound(w, r)
 		return
 	}
 
 	tx, err := ro.pool.Begin(r.Context())
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	defer tx.Rollback(r.Context())
@@ -259,15 +258,15 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 	post, err := qtx.LockPost(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	// not matching user id to author
 	if post.AuthorID != sess.UserID && !sess.UserRole.CanModerate() {
-		http.NotFound(w, r)
+		ro.NotFound(w, r)
 		return
 	}
 
@@ -277,12 +276,12 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -295,23 +294,23 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Println(err)
-		http.NotFound(w, r)
+		ro.NotFound(w, r)
 		return
 	}
 
 	post, err := ro.queries.GetPost(r.Context(), store.GetPostParams{PostID: id})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
 		log.Printf("get post: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		ro.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
 
@@ -319,7 +318,7 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 	tx, err := ro.pool.Begin(r.Context())
 	if err != nil {
 		log.Printf("post vote txn: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	defer tx.Rollback(r.Context())
@@ -328,15 +327,15 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 	locked, err := qtx.LockPost(r.Context(), post.ID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			http.NotFound(w, r)
+			ro.NotFound(w, r)
 			return
 		}
 		log.Printf("lock post: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if locked.DeletedAt != nil {
-		httpx.ErrorJSON(w, http.StatusConflict, "cannot vote on a deleted post")
+		ro.RenderError(w, r, http.StatusConflict, "cannot vote on a deleted post")
 		return
 	}
 
@@ -355,7 +354,7 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 	case "remove":
 		value = 0
 	default:
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid vote action")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid vote action")
 		return
 	}
 
@@ -391,7 +390,7 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 
 	if verr != nil {
 		log.Printf("err: update post vote: %v", verr)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -401,13 +400,13 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 			Delta:  delta,
 		}); err != nil {
 			log.Printf("err: create karma event: %v", err)
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 			return
 		}
 	}
 	if err := tx.Commit(r.Context()); err != nil {
 		log.Printf("err: update post vote: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 

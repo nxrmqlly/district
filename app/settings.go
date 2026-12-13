@@ -7,7 +7,6 @@ import (
 	"net/mail"
 	"strings"
 
-	"github.com/nxrmqlly/district/app/httpx"
 	"github.com/nxrmqlly/district/auth"
 	"github.com/nxrmqlly/district/store"
 )
@@ -41,7 +40,7 @@ func (ro *Router) handleSettingsBio(w http.ResponseWriter, r *http.Request) {
 	sess, _ := SessionFromContext(r.Context())
 
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "malformed form data")
+		ro.RenderError(w, r, http.StatusBadRequest, "malformed form data")
 		return
 	}
 
@@ -58,7 +57,7 @@ func (ro *Router) handleSettingsBio(w http.ResponseWriter, r *http.Request) {
 		ID:  sess.UserID,
 	}); err != nil {
 		log.Printf("set user bio: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
@@ -68,7 +67,7 @@ func (ro *Router) handleSettingsBio(w http.ResponseWriter, r *http.Request) {
 func (ro *Router) handleSettingsEmail(w http.ResponseWriter, r *http.Request) {
 	sess, _ := SessionFromContext(r.Context())
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid form")
 		return
 	}
 	email := strings.TrimSpace(r.FormValue("email"))
@@ -109,7 +108,7 @@ func (ro *Router) handleSettingsEmail(w http.ResponseWriter, r *http.Request) {
 			return
 		default:
 			log.Printf("set user bio: %v", err)
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 			return
 		}
 	}
@@ -120,7 +119,7 @@ func (ro *Router) handleSettingsDeactivate(w http.ResponseWriter, r *http.Reques
 	sess, _ := SessionFromContext(r.Context())
 
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid form")
 		return
 	}
 
@@ -135,14 +134,14 @@ func (ro *Router) handleSettingsDeactivate(w http.ResponseWriter, r *http.Reques
 	user, err := ro.queries.GetUser(r.Context(), sess.UserID)
 	if err != nil {
 		log.Printf("deactivate: get user: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	ok, err := auth.VerifyPassword(password, *user.PasswdHash)
 	if err != nil {
 		log.Printf("deactivate: verify password: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if !ok {
@@ -155,7 +154,7 @@ func (ro *Router) handleSettingsDeactivate(w http.ResponseWriter, r *http.Reques
 	tx, err := ro.pool.Begin(r.Context())
 	if err != nil {
 		log.Printf("deactivate: begin tx: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	defer tx.Rollback(r.Context())
@@ -164,27 +163,27 @@ func (ro *Router) handleSettingsDeactivate(w http.ResponseWriter, r *http.Reques
 	rows, err := qtx.DeactivateUser(r.Context(), sess.UserID)
 	if err != nil {
 		log.Printf("deactivate: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	if rows == 0 {
 		// already deactivated/deleted; just revoke sessions and sign out
 		if err := qtx.RevokeAllUserSessions(r.Context(), sess.UserID); err != nil {
 			log.Printf("deactivate: revoke sessions: %v", err)
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 			return
 		}
 	} else {
 		if err := qtx.RevokeAllUserSessions(r.Context(), sess.UserID); err != nil {
 			log.Printf("deactivate: revoke sessions: %v", err)
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 			return
 		}
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
 		log.Printf("deactivate: commit: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 

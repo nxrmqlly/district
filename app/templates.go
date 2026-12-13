@@ -97,6 +97,12 @@ func parseTemplates() (*template.Template, error) {
 	return root, nil
 }
 
+type ErrorPageData struct {
+	Status     int
+	StatusText string
+	Message    string
+}
+
 func (ro *Router) RenderPage(w http.ResponseWriter, r *http.Request, page, title string, data any) {
 	sess, _ := SessionFromContext(r.Context())
 	if err := ro.templates.ExecuteTemplate(w, "layout", PageContext{
@@ -107,14 +113,27 @@ func (ro *Router) RenderPage(w http.ResponseWriter, r *http.Request, page, title
 		Session: sess,
 		Data:    data,
 	}); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 }
 
+func (ro *Router) RenderError(w http.ResponseWriter, r *http.Request, status int, msg string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if r.Header.Get("HX-Request") == "true" {
+		_ = ro.templates.ExecuteTemplate(w, "error_fragment", ErrorPageData{Status: status, Message: msg})
+		return
+	}
+
+	ro.RenderPage(w, r, "error", http.StatusText(status), ErrorPageData{
+		Status: status, StatusText: http.StatusText(status), Message: msg,
+	})
+}
+
 func (ro *Router) RenderFragment(w http.ResponseWriter, r *http.Request, component string, data any) {
 	if err := ro.templates.ExecuteTemplate(w, component, data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 }

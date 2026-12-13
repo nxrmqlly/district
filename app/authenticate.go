@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/nxrmqlly/district/app/httpx"
 	"github.com/nxrmqlly/district/auth"
 	"github.com/nxrmqlly/district/config"
 )
@@ -41,7 +40,7 @@ func (ro *Router) setSessionCookie(w http.ResponseWriter, sessToken string) {
 func (ro *Router) newSessionCookie(w http.ResponseWriter, r *http.Request, userId uuid.UUID) {
 	sessToken, err := ro.auth.CreateSession(r.Context(), userId)
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	ro.setSessionCookie(w, sessToken)
@@ -71,7 +70,7 @@ func (ro *Router) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
+		ro.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
 
@@ -123,7 +122,7 @@ func (ro *Router) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid form")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid form")
 		return
 	}
 
@@ -178,7 +177,7 @@ func (ro *Router) handleRegister(w http.ResponseWriter, r *http.Request) {
 				Error:    "username is already taken",
 			})
 		default:
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		}
 		return
 	}
@@ -190,7 +189,7 @@ func (ro *Router) handleRegister(w http.ResponseWriter, r *http.Request) {
 func (ro *Router) handleLogout(w http.ResponseWriter, r *http.Request) {
 	sess, _ := SessionFromContext(r.Context())
 	if err := ro.auth.RevokeSession(r.Context(), sess.ID); err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	ro.setSessionCookie(w, "") // clear cookie

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/nxrmqlly/district/app/httpx"
 	"github.com/nxrmqlly/district/auth"
 )
 
@@ -41,7 +40,7 @@ func (ro *Router) loadAdminPageData(r *http.Request) (AdminPageData, error) {
 func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
 	data, err := ro.loadAdminPageData(r)
 	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error: can't fetch moderators")
 		return
 	}
 	ro.RenderPage(w, r, "admin", "admin", data)
@@ -49,26 +48,32 @@ func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
 
 func (ro *Router) handleAdminPromote(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		ro.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
 	username := strings.TrimSpace(r.FormValue("username"))
 	if username == "" {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "username is required")
+		data, err := ro.loadAdminPageData(r)
+		if err != nil {
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		data.Error = "username is required"
+		ro.RenderPage(w, r, "admin", "admin", data)
 		return
 	}
 
 	rows, err := ro.queries.PromoteUserByUsername(r.Context(), username)
 	if err != nil {
 		log.Printf("promote moderator: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if rows == 0 {
 		data, err := ro.loadAdminPageData(r)
 		if err != nil {
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error: can't fetch moderators")
 			return
 		}
 		data.Error = "user not found or cannot be promoted"
@@ -81,27 +86,27 @@ func (ro *Router) handleAdminPromote(w http.ResponseWriter, r *http.Request) {
 
 func (ro *Router) handleAdminDemote(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "bad request")
+		ro.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
 
 	modID, err := uuid.Parse(r.FormValue("modid"))
 	if err != nil {
-		httpx.ErrorJSON(w, http.StatusBadRequest, "invalid moderator ID")
+		ro.RenderError(w, r, http.StatusBadRequest, "invalid moderator ID")
 		return
 	}
 
 	rows, err := ro.queries.DemoteUser(r.Context(), modID)
 	if err != nil {
 		log.Printf("demote moderator: %v", err)
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		ro.RenderError(w, r, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
 	if rows == 0 {
 		data, err := ro.loadAdminPageData(r)
 		if err != nil {
-			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
+			ro.RenderError(w, r, http.StatusInternalServerError, "internal server error: can't fetch moderators")
 			return
 		}
 		data.Error = "user not found or cannot be promoted"

@@ -101,6 +101,10 @@ func (ro *Router) routes() error {
 	ro.Handle("POST /admin/promote", ro.handleAdminPromote, ro.RequireAuth, ro.RequireAdmin)
 	ro.Handle("POST /admin/demote", ro.handleAdminDemote, ro.RequireAuth, ro.RequireAdmin)
 
+	ro.Handle("/", ro.NotFound) // "/" is a catchall for routes not registered above
+	ro.Handle("GET  /404", ro.NotFound)
+	ro.Handle("GET  /teapot", ro.handleTeapot)
+
 	return nil
 }
 

@@ -1,0 +1,16 @@
+{{ define "error" }}
+<main>
+	<h2><span>[{{ .Data.Status }}]</span> {{ .Data.StatusText }}</h2>
+	<p>{{ .Data.Message }}</p>
+	<a class="go-home" href="/">go home</a>
+</main>
+<style>
+    h2 > span {
+        color: var(--text-muted)
+    }
+
+    .go-home {
+        color: var(--accent);
+    }
+</style>
+{{ end }}
