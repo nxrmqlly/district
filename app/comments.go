@@ -63,7 +63,7 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	qtx := ro.queries.WithTx(tx)
 
-	_, err = qtx.LockPost(r.Context(), postID)
+	p, err := qtx.LockPost(r.Context(), postID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -71,6 +71,10 @@ func (ro *Router) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Printf("lock post: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	if p.DeletedAt != nil {
+		httpx.ErrorJSON(w, http.StatusConflict, "post is deleted")
 		return
 	}
 
@@ -364,23 +368,10 @@ func (ro *Router) handleCommentDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	has, err := qtx.HasCommentReplies(r.Context(), &comment.ID)
-	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-
-	if has {
-		_, err = qtx.SoftDeleteComment(r.Context(), store.SoftDeleteCommentParams{
-			CommentID: comment.ID,
-			AuthorID:  sess.UserID,
-		})
-	} else {
-		_, err = qtx.HardDeleteComment(r.Context(), store.HardDeleteCommentParams{
-			CommentID: comment.ID,
-			AuthorID:  sess.UserID,
-		})
-	}
+	_, err = qtx.SoftDeleteComment(r.Context(), store.SoftDeleteCommentParams{
+		CommentID: comment.ID,
+		AuthorID:  sess.UserID,
+	})
 
 	if err != nil {
 		log.Printf("delete comment: %v", err)

@@ -25,6 +25,9 @@ top_score_factor = 1.0
 [workers]
 karma = 2
 
+[deletion]
+scrub_after = "720h" # 30 days
+
 [ratelimits]
 [ratelimits.auth]
 ip_limit = 10

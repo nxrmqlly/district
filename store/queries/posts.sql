@@ -44,10 +44,7 @@ RETURNING *;
 
 -- name: SoftDeletePost :execrows
 UPDATE posts
-SET deleted_at = NOW(),
-    title = NULL,
-    body = NULL,
-    embed_url = NULL
+SET deleted_at = NOW()
 WHERE id = sqlc.arg(post_id)::bigint
     AND (
         author_id = sqlc.arg(author_id)::uuid
@@ -60,19 +57,19 @@ WHERE id = sqlc.arg(post_id)::bigint
     )
   AND deleted_at IS NULL;
 
--- name: HardDeletePost :execrows
-DELETE FROM posts
-WHERE id = sqlc.arg(post_id)::bigint
-    AND (
-        author_id = sqlc.arg(author_id)::uuid
-        OR EXISTS (
-            SELECT 1
-            FROM users u
-            WHERE u.id = sqlc.arg(author_id)::uuid
-              AND u.role IN ('moderator', 'admin')
-        )
-    )
-    AND deleted_at IS NULL;
+-- name: CleanupHardDeleteEligiblePosts :execrows
+DELETE FROM posts p
+WHERE p.deleted_at IS NOT NULL
+  AND p.deleted_at < sqlc.arg(cutoff)::timestamptz
+  AND p.score = 0
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.post_id = p.id);
+
+-- name: CleanupScrubDeletedPosts :execrows
+UPDATE posts
+SET title = NULL, body = NULL, embed_url = NULL
+WHERE deleted_at IS NOT NULL
+  AND deleted_at < sqlc.arg(cutoff)::timestamptz
+  AND title IS NOT NULL;
 
 -- name: HasPostComments :one
 SELECT EXISTS (
@@ -131,10 +128,17 @@ SELECT COALESCE(
 (SELECT diff FROM delta_calc)::SMALLINT AS applied_delta;
 
 -- name: DeletePostVote :one
-WITH deleted AS (
+WITH target_post AS (
+    SELECT id
+    FROM posts p
+    WHERE p.id = @post_id
+      AND p.deleted_at IS NULL
+),
+deleted AS (
     DELETE FROM post_votes
     WHERE post_id = @post_id
         AND voter_id = @voter_id
+        AND EXISTS (SELECT 1 FROM target_post)
     RETURNING value
 ),
 updated_post AS (

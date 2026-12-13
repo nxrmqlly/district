@@ -14,6 +14,7 @@ type Config struct {
 	Registration `toml:"registration"`
 	Feed         `toml:"feed"`
 	Workers      `toml:"workers"`
+	Deletion     `toml:"deletion"`
 	Rendering    `toml:"rendering"`
 	Ratelimits   `toml:"ratelimits"`
 
@@ -51,6 +52,10 @@ type Registration struct {
 
 type Workers struct {
 	Karma int `toml:"karma"`
+}
+
+type Deletion struct {
+	ScrubAfter time.Duration `toml:"scrub_after"`
 }
 
 type Ratelimits struct {

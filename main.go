@@ -50,6 +50,9 @@ func main() {
 	kw := app.NewKarmaWorker(pool)
 	kw.SpawnAll(ctx)
 
+	cw := app.NewCleanupWorker(pool)
+	cw.Start(ctx)
+
 	log.Printf("BIND_ADDR ==== %s", os.Getenv("BIND_ADDR"))
 
 	srv := http.Server{

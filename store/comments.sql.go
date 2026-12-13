@@ -12,6 +12,38 @@ import (
 	"github.com/google/uuid"
 )
 
+const cleanupHardDeleteEligibleComments = `-- name: CleanupHardDeleteEligibleComments :execrows
+DELETE FROM comments c
+WHERE c.deleted_at IS NOT NULL
+  AND c.deleted_at < $1::timestamptz
+  AND c.score = 0
+  AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = c.id)
+`
+
+func (q *Queries) CleanupHardDeleteEligibleComments(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupHardDeleteEligibleComments, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cleanupScrubDeletedComments = `-- name: CleanupScrubDeletedComments :execrows
+UPDATE comments
+SET body = NULL
+WHERE deleted_at IS NOT NULL
+  AND deleted_at < $1::timestamptz
+  AND body IS NOT NULL
+`
+
+func (q *Queries) CleanupScrubDeletedComments(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupScrubDeletedComments, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createComment = `-- name: CreateComment :one
 INSERT INTO comments
 (post_id, parent_id, author_id, body)
@@ -57,10 +89,17 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 }
 
 const deleteCommentVote = `-- name: DeleteCommentVote :one
-WITH deleted AS (
+WITH target_comment AS (
+    SELECT id
+    FROM comments c
+    WHERE c.id = $1
+      AND c.deleted_at IS NULL
+),
+deleted AS (
     DELETE FROM comment_votes
     WHERE comment_id = $1
         AND voter_id = $2
+        AND EXISTS (SELECT 1 FROM target_comment)
     RETURNING value
 ),
 updated_comment AS (
@@ -243,34 +282,6 @@ func (q *Queries) GetCommentsByPost(ctx context.Context, arg GetCommentsByPostPa
 	return items, nil
 }
 
-const hardDeleteComment = `-- name: HardDeleteComment :execrows
-DELETE FROM comments
-WHERE id = $1::bigint
-    AND (
-        author_id = $2::uuid
-        OR EXISTS (
-            SELECT 1
-            FROM users u
-            WHERE u.id = $2::uuid
-              AND u.role IN ('moderator', 'admin')
-        )
-    )
-    AND deleted_at IS NULL
-`
-
-type HardDeleteCommentParams struct {
-	CommentID int64
-	AuthorID  uuid.UUID
-}
-
-func (q *Queries) HardDeleteComment(ctx context.Context, arg HardDeleteCommentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, hardDeleteComment, arg.CommentID, arg.AuthorID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const hasCommentReplies = `-- name: HasCommentReplies :one
 SELECT EXISTS (
     SELECT 1 FROM comments WHERE parent_id = $1
@@ -317,8 +328,7 @@ func (q *Queries) LockComment(ctx context.Context, arg LockCommentParams) (Comme
 
 const softDeleteComment = `-- name: SoftDeleteComment :execrows
 UPDATE comments
-SET deleted_at = NOW(),
-    body = NULL
+SET deleted_at = NOW()
 WHERE id = $1::bigint
     AND (
         author_id = $2::uuid

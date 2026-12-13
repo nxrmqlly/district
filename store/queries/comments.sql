@@ -51,8 +51,7 @@ WHERE c.id = $1
 
 -- name: SoftDeleteComment :execrows
 UPDATE comments
-SET deleted_at = NOW(),
-    body = NULL
+SET deleted_at = NOW()
 WHERE id = sqlc.arg(comment_id)::bigint
     AND (
         author_id = sqlc.arg(author_id)::uuid
@@ -65,19 +64,19 @@ WHERE id = sqlc.arg(comment_id)::bigint
     )
     AND deleted_at IS NULL;
 
--- name: HardDeleteComment :execrows
-DELETE FROM comments
-WHERE id = sqlc.arg(comment_id)::bigint
-    AND (
-        author_id = sqlc.arg(author_id)::uuid
-        OR EXISTS (
-            SELECT 1
-            FROM users u
-            WHERE u.id = sqlc.arg(author_id)::uuid
-              AND u.role IN ('moderator', 'admin')
-        )
-    )
-    AND deleted_at IS NULL;
+-- name: CleanupHardDeleteEligibleComments :execrows
+DELETE FROM comments c
+WHERE c.deleted_at IS NOT NULL
+  AND c.deleted_at < sqlc.arg(cutoff)::timestamptz
+  AND c.score = 0
+  AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = c.id);
+
+-- name: CleanupScrubDeletedComments :execrows
+UPDATE comments
+SET body = NULL
+WHERE deleted_at IS NOT NULL
+  AND deleted_at < sqlc.arg(cutoff)::timestamptz
+  AND body IS NOT NULL;
 
 -- name: HasCommentReplies :one
 SELECT EXISTS (
@@ -139,10 +138,17 @@ SELECT COALESCE(
 (SELECT diff FROM delta_calc)::SMALLINT AS applied_delta;
 
 -- name: DeleteCommentVote :one
-WITH deleted AS (
+WITH target_comment AS (
+    SELECT id
+    FROM comments c
+    WHERE c.id = @comment_id
+      AND c.deleted_at IS NULL
+),
+deleted AS (
     DELETE FROM comment_votes
     WHERE comment_id = @comment_id
         AND voter_id = @voter_id
+        AND EXISTS (SELECT 1 FROM target_comment)
     RETURNING value
 ),
 updated_comment AS (

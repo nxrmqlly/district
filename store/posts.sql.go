@@ -12,11 +12,50 @@ import (
 	"github.com/google/uuid"
 )
 
+const cleanupHardDeleteEligiblePosts = `-- name: CleanupHardDeleteEligiblePosts :execrows
+DELETE FROM posts p
+WHERE p.deleted_at IS NOT NULL
+  AND p.deleted_at < $1::timestamptz
+  AND p.score = 0
+  AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.post_id = p.id)
+`
+
+func (q *Queries) CleanupHardDeleteEligiblePosts(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupHardDeleteEligiblePosts, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cleanupScrubDeletedPosts = `-- name: CleanupScrubDeletedPosts :execrows
+UPDATE posts
+SET title = NULL, body = NULL, embed_url = NULL
+WHERE deleted_at IS NOT NULL
+  AND deleted_at < $1::timestamptz
+  AND title IS NOT NULL
+`
+
+func (q *Queries) CleanupScrubDeletedPosts(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupScrubDeletedPosts, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deletePostVote = `-- name: DeletePostVote :one
-WITH deleted AS (
+WITH target_post AS (
+    SELECT id
+    FROM posts p
+    WHERE p.id = $1
+      AND p.deleted_at IS NULL
+),
+deleted AS (
     DELETE FROM post_votes
     WHERE post_id = $1
         AND voter_id = $2
+        AND EXISTS (SELECT 1 FROM target_post)
     RETURNING value
 ),
 updated_post AS (
@@ -208,34 +247,6 @@ func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]Ge
 	return items, nil
 }
 
-const hardDeletePost = `-- name: HardDeletePost :execrows
-DELETE FROM posts
-WHERE id = $1::bigint
-    AND (
-        author_id = $2::uuid
-        OR EXISTS (
-            SELECT 1
-            FROM users u
-            WHERE u.id = $2::uuid
-              AND u.role IN ('moderator', 'admin')
-        )
-    )
-    AND deleted_at IS NULL
-`
-
-type HardDeletePostParams struct {
-	PostID   int64
-	AuthorID uuid.UUID
-}
-
-func (q *Queries) HardDeletePost(ctx context.Context, arg HardDeletePostParams) (int64, error) {
-	result, err := q.db.Exec(ctx, hardDeletePost, arg.PostID, arg.AuthorID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const hasPostComments = `-- name: HasPostComments :one
 SELECT EXISTS (
     SELECT 1 FROM comments WHERE post_id = $1
@@ -311,10 +322,7 @@ func (q *Queries) NewPost(ctx context.Context, arg NewPostParams) (Post, error) 
 
 const softDeletePost = `-- name: SoftDeletePost :execrows
 UPDATE posts
-SET deleted_at = NOW(),
-    title = NULL,
-    body = NULL,
-    embed_url = NULL
+SET deleted_at = NOW()
 WHERE id = $1::bigint
     AND (
         author_id = $2::uuid

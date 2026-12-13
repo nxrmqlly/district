@@ -271,23 +271,10 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	has, err := qtx.HasPostComments(r.Context(), post.ID)
-	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-
-	if has {
-		_, err = qtx.SoftDeletePost(r.Context(), store.SoftDeletePostParams{
-			PostID:   post.ID,
-			AuthorID: sess.UserID,
-		})
-	} else {
-		_, err = qtx.HardDeletePost(r.Context(), store.HardDeletePostParams{
-			PostID:   post.ID,
-			AuthorID: sess.UserID,
-		})
-	}
+	_, err = qtx.SoftDeletePost(r.Context(), store.SoftDeletePostParams{
+		PostID:   post.ID,
+		AuthorID: sess.UserID,
+	})
 
 	if err != nil {
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
@@ -298,11 +285,8 @@ func (ro *Router) handlePostDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	if has {
-		http.Redirect(w, r, fmt.Sprintf("/p/%d", post.ID), http.StatusSeeOther)
-	} else {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-	}
+
+	http.Redirect(w, r, fmt.Sprintf("/p/%d", post.ID), http.StatusSeeOther)
 }
 
 func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
@@ -341,8 +325,7 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	qtx := ro.queries.WithTx(tx)
 
-	_, err = qtx.LockPost(r.Context(), post.ID)
-
+	locked, err := qtx.LockPost(r.Context(), post.ID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
@@ -350,6 +333,10 @@ func (ro *Router) handlePostVote(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Printf("lock post: %v", err)
 		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if locked.DeletedAt != nil {
+		httpx.ErrorJSON(w, http.StatusConflict, "cannot vote on a deleted post")
 		return
 	}
 
