@@ -116,7 +116,7 @@ select {
     & > .details-parent {
         display: grid;
         grid-template-columns: max-content minmax(0, 1fr);
-        gap: 1rem 0;
+        gap: 0;
 
         label {
             padding: 0.4rem 1rem;

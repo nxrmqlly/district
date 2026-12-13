@@ -69,6 +69,8 @@ go build -trimpath -ldflags="-s -w" -o district .
 ./district
 ```
 
+> visit at [localhost:2468](http://localhost:2468) (if you didn't change the port)
+
 ## configuration
 
 district is configured through two files:

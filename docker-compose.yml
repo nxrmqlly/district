@@ -3,9 +3,9 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "${DISTRICT_PORT:-8080}:8080"
+      - "${DISTRICT_PORT:-2468}:2468"
     environment:
-      BIND_ADDR: ":8080"
+      BIND_ADDR: ":2468"
       POSTGRES_CONNSTR: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable"
     volumes:
       - ./config.toml:/app/config.toml:ro
