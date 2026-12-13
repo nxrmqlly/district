@@ -18,7 +18,7 @@ RUN addgroup -S district && \
 
 COPY --from=builder /out/district /usr/local/bin/district
 
-WORKDIR /data
+WORKDIR /app
 
 USER district
 

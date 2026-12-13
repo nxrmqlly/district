@@ -145,7 +145,7 @@ driven by philosophy, district's stack is simple.
 
 1. it's written in go, html and plain css.
 2. generative tooling is amazing, we use [sqlc](https://sqlc.dev/) (no ORM!)
-3. PostgreSQL and its features.
+3. PostgreSQL 19 and its features.
 4. htmx and alpine.js - dead simple progressive enhancement for us
 
 ## license

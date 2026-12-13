@@ -29,7 +29,10 @@ func main() {
 	config.MustEnv("POSTGRES_CONNSTR", "BIND_ADDR")
 	config.MustLoad()
 
-	store.Migrate(ctx, os.Getenv("POSTGRES_CONNSTR"))
+	if err := store.Migrate(ctx, os.Getenv("POSTGRES_CONNSTR")); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("migrations: ok")
 
 	poolCfg, err := pgxpool.ParseConfig(os.Getenv("POSTGRES_CONNSTR"))
 	if err != nil {
