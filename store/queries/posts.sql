@@ -1,7 +1,7 @@
 -- name: GetPost :one
 SELECT
     p.*,
-    u.username AS author_username,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username,
     COALESCE(pv.value, 0)::SMALLINT AS user_vote
 FROM posts p
 JOIN users u ON p.author_id = u.id
@@ -17,7 +17,9 @@ VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: GetPostsByUsername :many
-SELECT p.*, u.username as author_username
+SELECT
+    p.*,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username
 FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE lower(u.username) = lower(sqlc.arg(username)::text)

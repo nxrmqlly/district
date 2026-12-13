@@ -38,3 +38,29 @@ UPDATE users SET bio = $2 WHERE id = $1;
 
 -- name: UpdateUserEmail :exec
 UPDATE users SET email = $2 WHERE id = $1;
+-- name: DeactivateUser :execrows
+UPDATE users
+SET deactivated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
+  AND deactivated_at IS NULL;
+
+-- name: ReactivateUser :execrows
+UPDATE users
+SET deactivated_at = NULL
+WHERE id = $1
+  AND deleted_at IS NULL
+  AND deactivated_at IS NOT NULL;
+
+-- name: ScrubDeactivatedUsers :many
+UPDATE users
+SET deleted_at = NOW(),
+    deactivated_at = NULL,
+    username = NULL,
+    email = NULL,
+    passwd_hash = NULL,
+    bio = ''
+WHERE deactivated_at IS NOT NULL
+  AND deactivated_at < sqlc.arg(cutoff)::timestamptz
+  AND deleted_at IS NULL
+RETURNING id;

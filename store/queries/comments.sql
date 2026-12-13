@@ -1,7 +1,7 @@
 -- name: GetCommentsByPost :many
 SELECT
     c.*,
-    u.username AS author_username,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username,
     COALESCE(cv.value,0)::SMALLINT as user_vote
 FROM comments c
 JOIN users u ON u.id = c.author_id
@@ -43,7 +43,9 @@ WHERE id = sqlc.arg(comment_id)::bigint
 RETURNING *;
 
 -- name: GetComment :one
-SELECT c.*, u.username as author_username
+SELECT
+    c.*,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username
 FROM comments c
 LEFT JOIN users u ON u.id = c.author_id
 WHERE c.id = $1

@@ -69,7 +69,28 @@
 		</section>
 
 		<section id="danger-zone">
-			<h3>danger zone</h3>
+			<div class="setting">
+				<h3>deactivate account</h3>
+				<form class="auth-form" action="/settings/deactivate" method="post">
+					{{ if .Data.DeactivateFormError }}
+						<p class="form-error">{{ .Data.DeactivateFormError }}</p>
+					{{ end }}
+					<span class="details-parent">
+						<label for="deactivate-password">confirm password</label>
+						<input id="deactivate-password" name="password" type="password" required>
+					</span>
+					<button
+						class="submit-btn danger-btn"
+						x-data
+						data-confirm="deactivate your account?"
+						type="submit"
+						@click="if (!$el.form.reportValidity() || !confirm($el.dataset.confirm)) $event.preventDefault()"
+					>
+						deactivate account
+					</button>
+				</form>
+
+			</div>
 		</section>
 	</div>
 </main>

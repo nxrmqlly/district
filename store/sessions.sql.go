@@ -19,6 +19,8 @@ JOIN users u ON u.id = s.user_id
 WHERE token_hash = $1
     AND revoked_at IS NULL
     AND expires_at > NOW()
+    AND u.deactivated_at IS NULL
+    AND u.deleted_at IS NULL
 `
 
 type GetSessionByTokenHashRow struct {
@@ -76,6 +78,18 @@ func (q *Queries) NewSession(ctx context.Context, arg NewSessionParams) (Session
 		&i.RevokedAt,
 	)
 	return i, err
+}
+
+const revokeAllUserSessions = `-- name: RevokeAllUserSessions :exec
+UPDATE sessions
+SET revoked_at = NOW()
+WHERE user_id = $1
+  AND revoked_at IS NULL
+`
+
+func (q *Queries) RevokeAllUserSessions(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAllUserSessions, userID)
+	return err
 }
 
 const revokeSession = `-- name: RevokeSession :exec

@@ -21,6 +21,7 @@ func NewCleanupWorker(pool *pgxpool.Pool) *CleanupWorker {
 func (w *CleanupWorker) ProcessOnce(ctx context.Context) error {
 	cutoff := time.Now().Add(-config.Get().Deletion.ScrubAfter)
 
+	// Hard-delete eligible deleted items first (score 0, no replies/comments), then scrub the rest.
 	if n, err := w.queries.CleanupHardDeleteEligibleComments(ctx, cutoff); err != nil {
 		return err
 	} else if n > 0 {
@@ -43,6 +44,19 @@ func (w *CleanupWorker) ProcessOnce(ctx context.Context) error {
 		return err
 	} else if n > 0 {
 		log.Printf("cleanup: scrubbed %d deleted posts", n)
+	}
+
+	// Permanently scrub deactivated accounts after configured delay.
+	accountCutoff := time.Now().Add(-config.Get().Deletion.AccountScrubAfter)
+	ids, err := w.queries.ScrubDeactivatedUsers(ctx, accountCutoff)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := w.queries.RevokeAllUserSessions(ctx, id); err != nil {
+			return err
+		}
+		log.Printf("cleanup: scrubbed deactivated account %s", id)
 	}
 
 	return nil
@@ -74,5 +88,5 @@ func (w *CleanupWorker) Run(ctx context.Context) {
 
 func (w *CleanupWorker) Start(ctx context.Context) {
 	go w.Run(ctx)
-	log.Printf("cleanup worker started (scrub_after=%s)", config.Get().Deletion.ScrubAfter)
+	log.Printf("cleanup worker started (scrub_after=%s, account_scrub_after=%s)", config.Get().Deletion.ScrubAfter, config.Get().Deletion.AccountScrubAfter)
 }

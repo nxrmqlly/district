@@ -15,7 +15,7 @@ import (
 const getFrontPage = `-- name: GetFrontPage :many
 SELECT
     p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, p.score,
-    u.username as author_username,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username,
     COALESCE(pv.value, 0)::SMALLINT AS user_vote
 FROM posts p
 JOIN users u ON u.id = p.author_id
@@ -63,7 +63,7 @@ type GetFrontPageRow struct {
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
 	Score          int64
-	AuthorUsername *string
+	AuthorUsername string
 	UserVote       int16
 }
 

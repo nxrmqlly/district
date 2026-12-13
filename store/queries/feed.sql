@@ -1,7 +1,7 @@
 -- name: GetFrontPage :many
 SELECT
     p.*,
-    u.username as author_username,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username,
     COALESCE(pv.value, 0)::SMALLINT AS user_vote
 FROM posts p
 JOIN users u ON u.id = p.author_id

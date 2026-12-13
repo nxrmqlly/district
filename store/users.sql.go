@@ -7,9 +7,26 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const deactivateUser = `-- name: DeactivateUser :execrows
+UPDATE users
+SET deactivated_at = NOW()
+WHERE id = $1
+  AND deleted_at IS NULL
+  AND deactivated_at IS NULL
+`
+
+func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deactivateUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const getUser = `-- name: GetUser :one
 SELECT id, username, email, passwd_hash, created_at, deleted_at, deactivated_at, karma, bio, role, email_verified_at FROM users WHERE id = $1
@@ -113,6 +130,22 @@ func (q *Queries) NewUser(ctx context.Context, arg NewUserParams) (User, error) 
 	return i, err
 }
 
+const reactivateUser = `-- name: ReactivateUser :execrows
+UPDATE users
+SET deactivated_at = NULL
+WHERE id = $1
+  AND deleted_at IS NULL
+  AND deactivated_at IS NOT NULL
+`
+
+func (q *Queries) ReactivateUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, reactivateUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const reconcileUserKarma = `-- name: ReconcileUserKarma :exec
 UPDATE users u
 SET karma = (
@@ -136,6 +169,40 @@ WHERE u.id = $1
 func (q *Queries) ReconcileUserKarma(ctx context.Context, authorID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, reconcileUserKarma, authorID)
 	return err
+}
+
+const scrubDeactivatedUsers = `-- name: ScrubDeactivatedUsers :many
+UPDATE users
+SET deleted_at = NOW(),
+    deactivated_at = NULL,
+    username = NULL,
+    email = NULL,
+    passwd_hash = NULL,
+    bio = ''
+WHERE deactivated_at IS NOT NULL
+  AND deactivated_at < $1::timestamptz
+  AND deleted_at IS NULL
+RETURNING id
+`
+
+func (q *Queries) ScrubDeactivatedUsers(ctx context.Context, cutoff time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, scrubDeactivatedUsers, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setUserBio = `-- name: SetUserBio :exec

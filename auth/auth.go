@@ -195,6 +195,11 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*Au
 		return nil, err
 	}
 
+	// Deleted/scrubbed accounts cannot be recovered.
+	if user.DeletedAt != nil || user.PasswdHash == nil || user.Username == nil || user.Email == nil {
+		return nil, ErrInvalidCredentials
+	}
+
 	ok, err := VerifyPassword(password, *user.PasswdHash)
 	if err != nil {
 		return nil, err
@@ -203,7 +208,12 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*Au
 		return nil, ErrInvalidCredentials
 	}
 
-	// * creds matched
+	// Allow reactivation through login.
+	if user.DeactivatedAt != nil {
+		if _, err := s.queries.ReactivateUser(ctx, user.ID); err != nil {
+			return nil, err
+		}
+	}
 
 	return &AuthUser{
 		ID:       user.ID,

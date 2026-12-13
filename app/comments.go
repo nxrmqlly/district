@@ -170,8 +170,8 @@ func buildCommentTree(comments []store.GetCommentsByPostRow, sess *auth.AuthSess
 			body = *c.Body
 		}
 		athr := "[deleted]"
-		if c.AuthorUsername != nil {
-			athr = *c.AuthorUsername
+		if c.AuthorUsername != "" {
+			athr = c.AuthorUsername
 		}
 		byID[c.ID] = &CommentTree{
 			ID:             c.ID,

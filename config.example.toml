@@ -14,7 +14,6 @@ lifetime = "720h" # 30 days
 [registration]
 enabled = true
 require_email_verify = false
-invite_only = false
 
 [feed]
 top_window = "168h" # 7 days
@@ -27,6 +26,7 @@ karma = 2
 
 [deletion]
 scrub_after = "720h" # 30 days
+account_scrub_after = "2160h" # 90 days
 
 [ratelimits]
 [ratelimits.auth]

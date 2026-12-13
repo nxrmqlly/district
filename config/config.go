@@ -55,7 +55,10 @@ type Workers struct {
 }
 
 type Deletion struct {
+	// How long after soft-delete before content is scrubbed / eligible rows are hard-deleted.
 	ScrubAfter time.Duration `toml:"scrub_after"`
+	// How long after deactivation before the account is permanently scrubbed.
+	AccountScrubAfter time.Duration `toml:"account_scrub_after"`
 }
 
 type Ratelimits struct {
@@ -115,6 +118,14 @@ func MustLoad() {
 	}
 
 	cfg.Themes = tr
+
+	if cfg.Deletion.ScrubAfter <= 0 {
+		cfg.Deletion.ScrubAfter = 30 * 24 * time.Hour
+	}
+	if cfg.Deletion.AccountScrubAfter <= 0 {
+		cfg.Deletion.AccountScrubAfter = 90 * 24 * time.Hour
+	}
+
 	instance = cfg
 }
 

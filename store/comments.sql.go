@@ -179,7 +179,9 @@ func (q *Queries) EditComment(ctx context.Context, arg EditCommentParams) (Comme
 }
 
 const getComment = `-- name: GetComment :one
-SELECT c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score, u.username as author_username
+SELECT
+    c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username
 FROM comments c
 LEFT JOIN users u ON u.id = c.author_id
 WHERE c.id = $1
@@ -196,7 +198,7 @@ type GetCommentRow struct {
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
 	Score          int64
-	AuthorUsername *string
+	AuthorUsername string
 }
 
 func (q *Queries) GetComment(ctx context.Context, id int64) (GetCommentRow, error) {
@@ -220,7 +222,7 @@ func (q *Queries) GetComment(ctx context.Context, id int64) (GetCommentRow, erro
 const getCommentsByPost = `-- name: GetCommentsByPost :many
 SELECT
     c.id, c.post_id, c.parent_id, c.author_id, c.body, c.created_at, c.deleted_at, c.edited_at, c.score,
-    u.username AS author_username,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username,
     COALESCE(cv.value,0)::SMALLINT as user_vote
 FROM comments c
 JOIN users u ON u.id = c.author_id
@@ -246,7 +248,7 @@ type GetCommentsByPostRow struct {
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
 	Score          int64
-	AuthorUsername *string
+	AuthorUsername string
 	UserVote       int16
 }
 

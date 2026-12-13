@@ -21,11 +21,10 @@ type AdminPageData struct {
 	Error      string
 }
 
-func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
+func (ro *Router) loadAdminPageData(r *http.Request) (AdminPageData, error) {
 	mods, err := ro.queries.GetModerators(r.Context())
 	if err != nil {
-		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
-		return
+		return AdminPageData{}, err
 	}
 
 	data := AdminPageData{}
@@ -36,14 +35,15 @@ func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
 			Role: auth.Role(m.Role),
 		})
 	}
+	return data, nil
+}
 
-	switch r.URL.Query().Get("error") {
-	case "user-not-found":
-		data.Error = "user not found"
-	case "conflict":
-		data.Error = "user not found or cannot be promoted"
+func (ro *Router) handleAdminView(w http.ResponseWriter, r *http.Request) {
+	data, err := ro.loadAdminPageData(r)
+	if err != nil {
+		httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
+		return
 	}
-
 	ro.RenderPage(w, r, "admin", "admin", data)
 }
 
@@ -66,7 +66,13 @@ func (ro *Router) handleAdminPromote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rows == 0 {
-		http.Redirect(w, r, "/admin?error=conflict", http.StatusSeeOther)
+		data, err := ro.loadAdminPageData(r)
+		if err != nil {
+			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
+			return
+		}
+		data.Error = "user not found or cannot be promoted"
+		ro.RenderPage(w, r, "admin", "admin", data)
 		return
 	}
 
@@ -93,7 +99,13 @@ func (ro *Router) handleAdminDemote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rows == 0 {
-		http.Redirect(w, r, "/admin?error=conflict", http.StatusSeeOther)
+		data, err := ro.loadAdminPageData(r)
+		if err != nil {
+			httpx.ErrorJSON(w, http.StatusInternalServerError, "internal server error: can't fetch moderators")
+			return
+		}
+		data.Error = "user not found or cannot be promoted"
+		ro.RenderPage(w, r, "admin", "admin", data)
 		return
 	}
 

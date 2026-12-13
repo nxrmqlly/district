@@ -147,7 +147,7 @@ func (q *Queries) EditPost(ctx context.Context, arg EditPostParams) (Post, error
 const getPost = `-- name: GetPost :one
 SELECT
     p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, p.score,
-    u.username AS author_username,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username,
     COALESCE(pv.value, 0)::SMALLINT AS user_vote
 FROM posts p
 JOIN users u ON p.author_id = u.id
@@ -172,7 +172,7 @@ type GetPostRow struct {
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
 	Score          int64
-	AuthorUsername *string
+	AuthorUsername string
 	UserVote       int16
 }
 
@@ -196,7 +196,9 @@ func (q *Queries) GetPost(ctx context.Context, arg GetPostParams) (GetPostRow, e
 }
 
 const getPostsByUsername = `-- name: GetPostsByUsername :many
-SELECT p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, p.score, u.username as author_username
+SELECT
+    p.id, p.author_id, p.title, p.embed_url, p.body, p.created_at, p.deleted_at, p.edited_at, p.score,
+    (CASE WHEN u.deactivated_at IS NULL AND u.deleted_at IS NULL THEN u.username ELSE '[deleted]' END)::text AS author_username
 FROM posts p
 JOIN users u ON u.id = p.author_id
 WHERE lower(u.username) = lower($1::text)
@@ -213,7 +215,7 @@ type GetPostsByUsernameRow struct {
 	DeletedAt      *time.Time
 	EditedAt       *time.Time
 	Score          int64
-	AuthorUsername *string
+	AuthorUsername string
 }
 
 func (q *Queries) GetPostsByUsername(ctx context.Context, username string) ([]GetPostsByUsernameRow, error) {
