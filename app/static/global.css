@@ -83,6 +83,8 @@ select {
     padding: 12px;
     border-radius: 0;
     font: var(--font);
+    min-width: 0;
+    max-width: 100%;
 
     &:disabled {
         background-color: var(--surface-sunken);
@@ -113,7 +115,7 @@ select {
 
     & > .details-parent {
         display: grid;
-        grid-template-columns: max-content 1fr;
+        grid-template-columns: max-content minmax(0, 1fr);
         gap: 1rem 0;
 
         label {
@@ -124,7 +126,33 @@ select {
             margin: 0;
             background-color: var(--surface-sunken);
             border-bottom: 1px solid var(--border);
+            min-width: 0;
         }
+
+        input,
+        select,
+        textarea {
+            min-width: 0;
+            width: 100%;
+        }
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-form > .details-parent {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .auth-form > .details-parent label {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 1.1rem;
+        padding: 0.35rem 0.75rem;
+    }
+
+    .auth-form > .details-parent label:not(:first-child) {
+        margin-top: 1rem;
     }
 }
 
@@ -141,19 +169,23 @@ select {
 .alt-callout {
     font-size: 1rem;
     margin-top: 1.4rem;
-
-    & > a {
-        color: var(--accent);
-        &:active {
-            color: var(--primary);
-        }
-    }
 }
 
 .subtle-link {
     color: var(--text-subtle);
     &:visited {
         color: var(--text-muted);
+    }
+}
+
+.accent-link {
+    color: var(--accent);
+    &:visited {
+        color: var(--accent);
+    }
+    &:hover,
+    &:focus-visible {
+        color: var(--primary);
     }
 }
 

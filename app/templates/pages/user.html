@@ -21,7 +21,7 @@
 	</div>
 
 	{{ if and (.Session) (eq .Session.UserID .Data.UserID) }}
-		<div class="alt-callout">you can edit your profile in the <a href="/settings">settings page</a></div>
+		<div class="alt-callout">you can edit your profile in the <a class="accent-link" href="/settings">settings page</a></div>
 	{{ end }}
 </main>
 <style>

@@ -83,5 +83,21 @@
             }
         }
     }
+
+    @media (max-width: 480px) {
+        .modadd-form .details-parent {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .modadd-form .details-parent label {
+            border-right: 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 1.1rem;
+            padding: 0.35rem 0.75rem;
+        }
+        .modadd-form .details-parent > button[type="submit"] {
+            border-left: 0;
+            border-bottom: 1px solid var(--border);
+        }
+    }
 </style>
 {{ end }}
