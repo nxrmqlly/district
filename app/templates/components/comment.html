@@ -1,9 +1,9 @@
 {{ define "comment" }}
-<article class="comment" id="comment-{{ .ID }}" x-data="{ folded: false }">
+<article class="comment" id="comment-{{ .ID }}" x-data="{ folded: false, replyOpen: false }">
 	<div class="comment-body" x-show="!folded">
 		{{ if not .DeletedAt }} {{- .Body -}} {{ else }} [deleted] {{ end }}
 	</div>
-	<div class="comment-meta meta-form" x-data="{ replyOpen: false }">
+	<div class="comment-meta meta-form">
 		{{ if and .Session (and (ne .Session.UserID .AuthorID) (not .DeletedAt)) }}
 			<form
 				class="vote-form comment-vote-form inline-form meta-form"
@@ -76,32 +76,32 @@
 			:aria-expanded="(!folded).toString()"
 			x-text="folded ? '[ + ]' : '[ - ]'"
 		></button>
-
-		<form
-			class="new-comment-form comment-reply-form"
-			action="/p/{{ .PostID }}/comment"
-			method="post"
-			hx-post="/p/{{ .PostID }}/comment"
-			hx-target="#comment-children-{{ .ID }}"
-			hx-swap="beforeend"
-			x-show="replyOpen"
-		>
-			<input type="hidden" name="parent_id" value="{{ .ID }}" />
-			<textarea
-				name="body"
-				id="body"
-				placeholder="write a reply..."
-			></textarea>
-			<!-- @click to close form after comment -->
-			<button
-				class="comment-reply-submit"
-				type="submit"
-				@click="replyOpen = false"
-			>
-				reply
-			</button>
-		</form>
 	</div>
+
+	<form
+		class="new-comment-form comment-reply-form"
+		action="/p/{{ .PostID }}/comment"
+		method="post"
+		hx-post="/p/{{ .PostID }}/comment"
+		hx-target="#comment-children-{{ .ID }}"
+		hx-swap="beforeend"
+		x-show="replyOpen"
+	>
+		<input type="hidden" name="parent_id" value="{{ .ID }}" />
+		<textarea
+			name="body"
+			id="body"
+			placeholder="write a reply..."
+		></textarea>
+		<!-- @click to close form after comment -->
+		<button
+			class="comment-reply-submit"
+			type="submit"
+			@click="replyOpen = false"
+		>
+			reply
+		</button>
+	</form>
 	<div class="comment-children" id="comment-children-{{ .ID }}" x-show="!folded">
 		{{ range .Children }} {{ template "comment" . }} {{ end }}
 	</div>
